@@ -1,0 +1,27 @@
+# Java derleme dosyalari
+bin/
+out/
+target/
+*.class
+
+# Gizli veritabani ayarlari
+database.properties
+config.properties
+.env
+.env.*
+!.env.example
+
+# Harici kutuphaneler
+lib/*.jar
+
+# SQLTools gecici dosyalari
+*.session.sql
+
+# Kullanici verileri
+uploads/
+backups/
+*.log
+
+# Isletim sistemi dosyalari
+.DS_Store
+Thumbs.db
