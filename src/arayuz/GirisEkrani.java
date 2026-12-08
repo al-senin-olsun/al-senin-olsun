@@ -305,24 +305,18 @@ kayitButonu.addActionListener(e -> {
 
                         Optional<Kullanici> sonuc = get();
 
-                        if (sonuc.isPresent()) {
+                       if (sonuc.isPresent()) {
 
-                            mesajEtiketi.setForeground(
-                                RenkPaleti.BASARILI
-                            );
+    Kullanici aktifKullanici = sonuc.get();
 
-                            mesajEtiketi.setText(
-                                "Giriş başarılı!"
-                            );
+    AnaSayfa anaSayfa =
+        new AnaSayfa(aktifKullanici);
 
-                            JOptionPane.showMessageDialog(
-                                GirisEkrani.this,
-                                "Hoş geldin, "
-                                + sonuc.get().getAd()
-                                + "!"
-                            );
+    anaSayfa.setVisible(true);
 
-                        } else {
+    GirisEkrani.this.dispose();
+
+} else {
 
                             mesajEtiketi.setForeground(
                                 RenkPaleti.HATA
