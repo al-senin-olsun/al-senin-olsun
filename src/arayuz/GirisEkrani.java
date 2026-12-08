@@ -53,14 +53,13 @@ public class GirisEkrani extends JFrame {
         );
 
         getRootPane().setDefaultButton(girisButonu);
+kayitButonu.addActionListener(e -> {
 
-        kayitButonu.addActionListener(e ->
-            JOptionPane.showMessageDialog(
-                this,
-                "Kayıt ekranı henüz hazırlanmadı."
-            )
-        );
-    }
+    KayitEkrani kayitEkrani =
+        new KayitEkrani(this);
+
+    kayitEkrani.setVisible(true);
+}); }
 
     // Sol taraftaki marka paneli
     private JPanel markaPaneliOlustur() {
