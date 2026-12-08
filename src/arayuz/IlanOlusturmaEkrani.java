@@ -1,5 +1,8 @@
 package arayuz;
 
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
 import java.awt.*;
 import java.io.File;
 import java.math.BigDecimal;
@@ -86,12 +89,12 @@ public class IlanOlusturmaEkrani extends JDialog {
         ));
 
         fotografPaneli.setMaximumSize(
-            new Dimension(Integer.MAX_VALUE, 130)
-        );
+    new Dimension(Integer.MAX_VALUE, 210)
+);
 
-        fotografPaneli.setPreferredSize(
-            new Dimension(600, 130)
-        );
+fotografPaneli.setPreferredSize(
+    new Dimension(600, 210)
+);
 
         fotografPaneli.setOpaque(false);
 
@@ -188,117 +191,202 @@ public class IlanOlusturmaEkrani extends JDialog {
 
     private void fotografSec() {
 
-        JFileChooser secici = new JFileChooser();
-
-        secici.setMultiSelectionEnabled(true);
-        secici.setAcceptAllFileFilterUsed(false);
-
-        secici.setFileFilter(
-            new FileNameExtensionFilter(
-                "Fotoğraf dosyaları", "jpg", "jpeg", "png"
-            )
-        );
-
-        if (secici.showOpenDialog(this)
-                != JFileChooser.APPROVE_OPTION) {
-            return;
-        }
-
-        File[] secilenler = secici.getSelectedFiles();
-
-        if (secilenler.length < 1
-                || secilenler.length > 3) {
-
-            JOptionPane.showMessageDialog(
-                this, "En fazla 3 fotoğraf seçebilirsiniz."
-            );
-
-            return;
-        }
-
-        for (File dosya : secilenler) {
-
-            if (!dosya.isFile()
-                    || dosya.length() > 5 * 1024 * 1024) {
-
-                JOptionPane.showMessageDialog(
-                    this, "Her fotoğraf en fazla 5 MB olabilir."
-                );
-
-                return;
-            }
-
-            try {
-
-                if (ImageIO.read(dosya) == null) {
-                    throw new Exception();
-                }
-
-            } catch (Exception e) {
-
-                JOptionPane.showMessageDialog(
-                    this, "Geçersiz fotoğraf dosyası."
-                );
-
-                return;
-            }
-        }
-
-        fotograflar = secilenler;
-
-        fotograflariGoster();
+    if (fotograflar.length >= 3) {
+        uyari("En fazla 3 fotoğraf ekleyebilirsiniz.");
+        return;
     }
+
+    JFileChooser secici = new JFileChooser();
+
+    secici.setMultiSelectionEnabled(true);
+    secici.setAcceptAllFileFilterUsed(false);
+
+    secici.setFileFilter(
+        new FileNameExtensionFilter(
+            "Fotoğraf dosyaları", "jpg", "jpeg", "png"
+        )
+    );
+
+    if (secici.showOpenDialog(this)
+            != JFileChooser.APPROVE_OPTION) {
+        return;
+    }
+
+    List<File> liste = new ArrayList<>(
+        Arrays.asList(fotograflar)
+    );
+
+    for (File dosya : secici.getSelectedFiles()) {
+
+        if (liste.contains(dosya)) {
+            continue;
+        }
+
+        if (!dosya.isFile()
+                || dosya.length() > 5L * 1024 * 1024) {
+
+            uyari("Geçersiz dosya veya 5 MB sınırı aşıldı.");
+            return;
+        }
+
+        try {
+
+            if (ImageIO.read(dosya) == null) {
+                uyari("Geçersiz fotoğraf dosyası.");
+                return;
+            }
+
+        } catch (Exception e) {
+
+            uyari("Fotoğraf okunamadı.");
+            return;
+        }
+
+        liste.add(dosya);
+    }
+
+    if (liste.size() > 3) {
+        uyari("Toplamda en fazla 3 fotoğraf ekleyebilirsiniz.");
+        return;
+    }
+
+    fotograflar = liste.toArray(new File[0]);
+
+    fotograflariGoster();
+}
 
     private void fotograflariGoster() {
 
-        fotografPaneli.removeAll();
+    fotografPaneli.removeAll();
 
-        for (int i = 0; i < 3; i++) {
+    for (int i = 0; i < 3; i++) {
 
-            JLabel kutu = new JLabel(
-                "Fotoğraf " + (i + 1),
+        final int sira = i;
+
+        JPanel kart = new JPanel(
+            new BorderLayout(5, 5)
+        );
+
+        kart.setBackground(RenkPaleti.BEYAZ);
+
+        kart.setBorder(
+            BorderFactory.createLineBorder(
+                RenkPaleti.BEJ
+            )
+        );
+
+        if (i < fotograflar.length) {
+
+            JLabel baslik = new JLabel(
+                i == 0 ? "Kapak fotoğrafı"
+                       : "Fotoğraf " + (i + 1),
                 SwingConstants.CENTER
             );
 
-            kutu.setOpaque(true);
-            kutu.setBackground(RenkPaleti.BEJ);
+            kart.add(baslik, BorderLayout.NORTH);
 
-            kutu.setBorder(
-                BorderFactory.createLineBorder(
-                    RenkPaleti.KAHVERENGI
-                )
+            ImageIcon resim = new ImageIcon(
+                fotograflar[i].getAbsolutePath()
             );
 
-            if (i < fotograflar.length) {
+            double oran = Math.min(
+                150.0 / resim.getIconWidth(),
+                105.0 / resim.getIconHeight()
+            );
 
-                ImageIcon resim = new ImageIcon(
-                    fotograflar[i].getAbsolutePath()
+            Image kucukResim =
+                resim.getImage().getScaledInstance(
+                    Math.max(1, (int)
+                        (resim.getIconWidth() * oran)),
+                    Math.max(1, (int)
+                        (resim.getIconHeight() * oran)),
+                    Image.SCALE_SMOOTH
                 );
 
-                double oran = Math.min(
-                    160.0 / resim.getIconWidth(),
-                    110.0 / resim.getIconHeight()
-                );
+            JLabel gorsel = new JLabel(
+                new ImageIcon(kucukResim)
+            );
 
-                Image kucukResim =
-                    resim.getImage().getScaledInstance(
-                        Math.max(1, (int)
-                            (resim.getIconWidth() * oran)),
-                        Math.max(1, (int)
-                            (resim.getIconHeight() * oran)),
-                        Image.SCALE_SMOOTH
-                    );
+            kart.add(gorsel, BorderLayout.CENTER);
 
-                kutu.setText("");
-                kutu.setIcon(new ImageIcon(kucukResim));
-            }
+            JPanel butonlar = new JPanel(
+                new GridLayout(2, 1, 4, 4)
+            );
 
-            fotografPaneli.add(kutu);
+            JButton kapakButonu =
+                new JButton("Kapak yap");
+
+            kapakButonu.setEnabled(i != 0);
+
+            kapakButonu.addActionListener(
+                e -> kapakYap(sira)
+            );
+
+            JButton silButonu =
+                new JButton("Fotoğrafı kaldır");
+
+            silButonu.setBackground(RenkPaleti.HATA);
+            silButonu.setForeground(RenkPaleti.BEYAZ);
+
+            silButonu.addActionListener(
+                e -> fotografSil(sira)
+            );
+
+            butonlar.add(kapakButonu);
+            butonlar.add(silButonu);
+
+            kart.add(butonlar, BorderLayout.SOUTH);
+
+        } else {
+
+            JButton ekleButonu =
+                new JButton("+ Fotoğraf ekle");
+
+            ekleButonu.setBackground(RenkPaleti.BEJ);
+            ekleButonu.setForeground(
+                RenkPaleti.KOYU_KAHVERENGI
+            );
+
+            ekleButonu.addActionListener(
+                e -> fotografSec()
+            );
+
+            kart.add(ekleButonu, BorderLayout.CENTER);
         }
 
-        fotografPaneli.revalidate();
-        fotografPaneli.repaint();
+        fotografPaneli.add(kart);
     }
+
+    fotografPaneli.revalidate();
+    fotografPaneli.repaint();
+}
+
+private void kapakYap(int sira) {
+
+    List<File> liste = new ArrayList<>(
+        Arrays.asList(fotograflar)
+    );
+
+    File secilen = liste.remove(sira);
+
+    liste.add(0, secilen);
+
+    fotograflar = liste.toArray(new File[0]);
+
+    fotograflariGoster();
+}
+private void fotografSil(int sira) {
+
+    List<File> liste = new ArrayList<>(
+        Arrays.asList(fotograflar)
+    );
+
+    liste.remove(sira);
+
+    fotograflar = liste.toArray(new File[0]);
+
+    fotograflariGoster();
+}
 
     private void formuKontrolEt() {
 
