@@ -2,7 +2,6 @@ package test;
 
 import arayuz.bilesen.FavoriButonu;
 import arayuz.bilesen.IlanKarti;
-
 import com.formdev.flatlaf.FlatLightLaf;
 
 import javax.swing.*;
@@ -13,93 +12,61 @@ public class FavoriButonuTesti {
 
     public static void main(String[] args) {
 
+        System.out.println("Test baslatildi.");
+
         FlatLightLaf.setup();
 
         SwingUtilities.invokeLater(() -> {
 
-            JFrame pencere = new JFrame(
-                    "Favori Butonu Testi"
-            );
+            JFrame pencere = new JFrame("Favori Butonu Testi");
 
-            pencere.setSize(400, 570);
+            pencere.setSize(420, 580);
             pencere.setLocationRelativeTo(null);
+            pencere.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
 
-            pencere.setDefaultCloseOperation(
-                    JFrame.EXIT_ON_CLOSE
+            JPanel panel = new JPanel(new BorderLayout(10, 10));
+
+            panel.setBackground(new Color(0xFAF3E8));
+            panel.setBorder(
+                BorderFactory.createEmptyBorder(20, 20, 20, 20)
             );
 
-            JPanel anaPanel = new JPanel(
-                    new BorderLayout(10, 10)
-            );
+            JLabel durum = new JLabel("Favorilere eklenmemis");
 
-            anaPanel.setBackground(
-                    new Color(0xFAF3E8)
-            );
+            FavoriButonu buton = new FavoriButonu(false, yeniDurum -> {
 
-            anaPanel.setBorder(
-                    BorderFactory.createEmptyBorder(
-                            20, 20, 20, 20
-                    )
-            );
-
-            JLabel durumEtiketi = new JLabel(
-                    "Favorilere eklenmemiş"
-            );
-
-            FavoriButonu favoriButonu =
-                    new FavoriButonu(false, yeniDurum -> {
-
-                if (yeniDurum) {
-
-                    durumEtiketi.setText(
-                            "Favorilere eklendi"
-                    );
-
-                    System.out.println(
-                            "Favorilere eklendi."
-                    );
-
-                } else {
-
-                    durumEtiketi.setText(
-                            "Favorilerden kaldırıldı"
-                    );
-
-                    System.out.println(
-                            "Favorilerden kaldırıldı."
-                    );
-                }
+                durum.setText(
+                    yeniDurum
+                        ? "Favorilere eklendi"
+                        : "Favorilerden kaldirildi"
+                );
 
                 return true;
             });
 
             IlanKarti kart = new IlanKarti(
-                    "Bilimsel Hesap Makinesi",
-                    new BigDecimal("350.00"),
-                    "Elektronik",
-                    "İyi",
-                    "H. Ç.",
-                    "Bilgisayar Mühendisliği",
-                    "",
-                    () -> JOptionPane.showMessageDialog(
-                            pencere,
-                            "İlan detay ekranı"
-                    )
+                "Bilimsel Hesap Makinesi",
+                new BigDecimal("350.00"),
+                "Elektronik",
+                "İyi",
+                "H. Ç.",
+                "Bilgisayar Mühendisliği",
+                "",
+                () -> JOptionPane.showMessageDialog(
+                    pencere, "İlan detay testi"
+                )
             );
 
-            JPanel ustPanel = new JPanel(
-                    new FlowLayout(FlowLayout.RIGHT)
-            );
+            kart.favoriButonuEkle(buton);
 
-            ustPanel.setOpaque(false);
-            ustPanel.add(favoriButonu);
+            panel.add(kart, BorderLayout.CENTER);
+            panel.add(durum, BorderLayout.SOUTH);
 
-            anaPanel.add(ustPanel, BorderLayout.NORTH);
-            anaPanel.add(kart, BorderLayout.CENTER);
-            anaPanel.add(durumEtiketi, BorderLayout.SOUTH);
-
-            pencere.setContentPane(anaPanel);
+            pencere.setContentPane(panel);
             pencere.setVisible(true);
+            pencere.toFront();
+
+            System.out.println("Test penceresi acildi.");
         });
     }
 }
