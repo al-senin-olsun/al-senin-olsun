@@ -1,4 +1,3 @@
-
 package arayuz;
 
 import java.awt.*;
@@ -53,13 +52,15 @@ public class GirisEkrani extends JFrame {
         );
 
         getRootPane().setDefaultButton(girisButonu);
-kayitButonu.addActionListener(e -> {
 
-    KayitEkrani kayitEkrani =
-        new KayitEkrani(this);
+        kayitButonu.addActionListener(e -> {
 
-    kayitEkrani.setVisible(true);
-}); }
+            KayitEkrani kayitEkrani =
+                new KayitEkrani(this);
+
+            kayitEkrani.setVisible(true);
+        });
+    }
 
     // Sol taraftaki marka paneli
     private JPanel markaPaneliOlustur() {
@@ -190,6 +191,7 @@ kayitButonu.addActionListener(e -> {
         form.add(Box.createVerticalStrut(15));
 
         mesajEtiketi.setForeground(RenkPaleti.HATA);
+
         mesajEtiketi.setFont(
             new Font("Segoe UI", Font.PLAIN, 12)
         );
@@ -214,6 +216,7 @@ kayitButonu.addActionListener(e -> {
         bilesenBoyutlandir(kayitButonu, 42);
 
         kayitButonu.setBackground(RenkPaleti.BEJ);
+
         kayitButonu.setForeground(
             RenkPaleti.KOYU_KAHVERENGI
         );
@@ -229,7 +232,10 @@ kayitButonu.addActionListener(e -> {
         for (Component bilesen : form.getComponents()) {
 
             if (bilesen instanceof JComponent jc) {
-                jc.setAlignmentX(Component.LEFT_ALIGNMENT);
+
+                jc.setAlignmentX(
+                    Component.LEFT_ALIGNMENT
+                );
             }
         }
 
@@ -260,11 +266,16 @@ kayitButonu.addActionListener(e -> {
         if (!ogrenciNo.matches("[0-9]{9}")
                 || sifre.length == 0) {
 
+            mesajEtiketi.setForeground(
+                RenkPaleti.HATA
+            );
+
             mesajEtiketi.setText(
                 "Numaranızı ve şifrenizi kontrol edin."
             );
 
             Arrays.fill(sifre, '\0');
+
             return;
         }
 
@@ -307,6 +318,9 @@ kayitButonu.addActionListener(e -> {
 
                         if (sonuc.isPresent()) {
 
+                            Kullanici kullanici =
+                                sonuc.get();
+
                             mesajEtiketi.setForeground(
                                 RenkPaleti.BASARILI
                             );
@@ -318,9 +332,18 @@ kayitButonu.addActionListener(e -> {
                             JOptionPane.showMessageDialog(
                                 GirisEkrani.this,
                                 "Hoş geldin, "
-                                + sonuc.get().getAd()
+                                + kullanici.getAd()
                                 + "!"
                             );
+
+                            // Ana sayfayi ac
+                            AnaSayfa anaSayfa =
+                                new AnaSayfa(kullanici);
+
+                            anaSayfa.setVisible(true);
+
+                            // Giris ekranini kapat
+                            GirisEkrani.this.dispose();
 
                         } else {
 
@@ -335,12 +358,14 @@ kayitButonu.addActionListener(e -> {
 
                     } catch (Exception e) {
 
+                        e.printStackTrace();
+
                         mesajEtiketi.setForeground(
                             RenkPaleti.HATA
                         );
 
                         mesajEtiketi.setText(
-                            "Giriş sırasında bir hata oluştu."
+                            "Giriş veya ana sayfa açılırken hata oluştu."
                         );
 
                     } finally {
