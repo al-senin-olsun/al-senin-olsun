@@ -16,6 +16,8 @@ import model.UrunDurumu;
 
 import yardimci.FotografYoneticisi;
 
+import model.IlanOzet;
+
 public class IlanServisi {
 
     private final IlanDAO ilanDAO = new IlanDAO();
@@ -226,7 +228,28 @@ public boolean ilanGuncelle(
 
         return kategoriDAO.kategorileriGetir();
     }
+// Ana sayfa icin ayrintili ilan bilgileri
+public List<IlanOzet> aktifIlanOzetleriGetir()
+        throws SQLException {
 
+    return ilanDAO.aktifIlanOzetleriGetir();
+}
+
+// Ilanlarim ekrani icin ayrintili bilgiler
+public List<IlanOzet> kullaniciIlanOzetleriGetir(
+        int kullaniciId) throws SQLException {
+
+    if (kullaniciId <= 0) {
+
+        throw new IllegalArgumentException(
+            "Gecersiz kullanici."
+        );
+    }
+
+    return ilanDAO.kullaniciIlanOzetleriGetir(
+        kullaniciId
+    );
+}
     // 4. Aktif ilanlari getir
     public List<Ilan> aktifIlanlariGetir()
             throws SQLException {

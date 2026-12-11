@@ -14,6 +14,9 @@ import model.UrunDurumu;
 
 import veritabani.VeritabaniBaglantisi;
 
+import model.IlanOzet;
+import java.util.Locale;
+
 public class IlanDAO {
 
     // 1. Yeni ilan ve fotograf kaydi
@@ -335,6 +338,107 @@ public boolean ilanGuncelle(
 
         return sorgu.executeUpdate() == 1;
     }
+}
+// Ana sayfada gosterilecek ilan ozetleri
+public List<IlanOzet> aktifIlanOzetleriGetir()
+        throws SQLException {
+
+    return ilanOzetleriniGetir(null);
+}
+
+// Kullanicinin kendi ilan ozetleri
+public List<IlanOzet> kullaniciIlanOzetleriGetir(
+        int kullaniciId) throws SQLException {
+
+    return ilanOzetleriniGetir(kullaniciId);
+}
+
+// Ortak ilan listeleme sorgusu
+private List<IlanOzet> ilanOzetleriniGetir(
+        Integer kullaniciId) throws SQLException {
+
+    List<IlanOzet> ilanlar = new ArrayList<>();
+
+    String sql = """
+        SELECT i.*,
+               k.kategori_adi,
+               LEFT(TRIM(u.ad), 1) AS ad_ilk,
+               LEFT(TRIM(u.soyad), 1) AS soyad_ilk,
+               b.bolum_adi,
+               f.dosya_yolu AS kapak_fotografi
+
+        FROM ilanlar i
+
+        INNER JOIN kategoriler k
+            ON i.kategori_id = k.kategori_id
+
+        INNER JOIN kullanicilar u
+            ON i.satici_id = u.kullanici_id
+
+        INNER JOIN bolumler b
+            ON u.bolum_id = b.bolum_id
+
+        LEFT JOIN ilan_fotograflari f
+            ON i.ilan_id = f.ilan_id
+            AND f.sira = 1
+        """;
+
+    if (kullaniciId == null) {
+
+        sql += " WHERE i.ilan_durumu = 'AKTIF'";
+
+    } else {
+
+        sql += " WHERE i.satici_id = ?";
+    }
+
+    sql += """
+         ORDER BY i.olusturma_tarihi DESC,
+                  i.ilan_id DESC
+        """;
+
+    try (Connection baglanti =
+                VeritabaniBaglantisi.baglan();
+
+         PreparedStatement sorgu =
+                baglanti.prepareStatement(sql)) {
+
+        if (kullaniciId != null) {
+            sorgu.setInt(1, kullaniciId);
+        }
+
+        try (ResultSet sonuc =
+                sorgu.executeQuery()) {
+
+            while (sonuc.next()) {
+
+                Ilan ilan = ilanOlustur(sonuc);
+
+                Locale turkce =
+                    Locale.forLanguageTag("tr-TR");
+
+                String basHarfler =
+                    sonuc.getString("ad_ilk")
+                        .toUpperCase(turkce)
+                    + ". "
+                    + sonuc.getString("soyad_ilk")
+                        .toUpperCase(turkce)
+                    + ".";
+
+                IlanOzet ozet = new IlanOzet(
+                    ilan,
+                    sonuc.getString("kategori_adi"),
+                    basHarfler,
+                    sonuc.getString("bolum_adi"),
+                    sonuc.getString("kapak_fotografi")
+                );
+
+                ilanlar.add(ozet);
+            }
+        }
+    }
+
+    return ilanlar;
 }
     // SQL sonucunu Java nesnesine donusturur
     private Ilan ilanOlustur(ResultSet sonuc)
