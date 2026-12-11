@@ -10,6 +10,15 @@ import javax.swing.*;
 import javax.swing.filechooser.FileNameExtensionFilter;
 import javax.imageio.ImageIO;
 
+import servis.IlanServisi;
+import model.Kategori;
+import model.UrunDurumu;
+
+import java.sql.SQLException;
+import java.io.IOException;
+import java.math.BigDecimal;
+import java.util.List;
+
 import arayuz.tema.RenkPaleti;
 import model.Kullanici;
 
@@ -390,55 +399,126 @@ private void fotografSil(int sira) {
 
     private void formuKontrolEt() {
 
-        if (fotograflar.length == 0) {
-            uyari("En az bir fotoğraf seçmelisiniz.");
-            return;
-        }
+    String baslik =
+        baslikAlani.getText().trim();
 
-        String baslik = baslikAlani.getText().trim();
+    String aciklama =
+        aciklamaAlani.getText().trim();
 
-        if (baslik.isEmpty() || baslik.length() > 100) {
-            uyari("Başlık 1-100 karakter olmalıdır.");
-            return;
-        }
+    String kategoriAdi =
+        (String) kategoriKutusu.getSelectedItem();
 
-        String aciklama = aciklamaAlani.getText().trim();
+    String durumAdi =
+        (String) durumKutusu.getSelectedItem();
 
-        if (aciklama.isEmpty()
-                || aciklama.length() > 2000) {
+    if (fotograflar == null
+            || fotograflar.length == 0) {
 
-            uyari("Açıklama 1-2000 karakter olmalıdır.");
-            return;
-        }
+        uyari("En az bir fotoğraf ekleyiniz.");
+        return;
+    }
 
-        try {
+    if (kategoriAdi == null || durumAdi == null) {
 
-            BigDecimal fiyat = new BigDecimal(
-                fiyatAlani.getText().trim().replace(',', '.')
-            );
+        uyari("Kategori ve ürün durumunu seçiniz.");
+        return;
+    }
 
-            if (fiyat.signum() <= 0
-                    || fiyat.scale() > 2
-                    || fiyat.compareTo(
-                        new BigDecimal("99999999.99")
-                    ) > 0) {
+    try {
 
-                uyari("Geçerli bir fiyat giriniz.");
-                return;
+        BigDecimal fiyat = new BigDecimal(
+            fiyatAlani.getText()
+                .trim()
+                .replace(',', '.')
+        );
+
+        IlanServisi servis = new IlanServisi();
+
+        // Secilen kategorinin SQL ID degerini bul
+        int kategoriId = 0;
+
+        for (Kategori kategori :
+                servis.kategorileriGetir()) {
+
+            if (kategori.getKategoriAdi()
+                    .equals(kategoriAdi)) {
+
+                kategoriId =
+                    kategori.getKategoriId();
+
+                break;
             }
+        }
 
-        } catch (NumberFormatException e) {
+        if (kategoriId == 0) {
 
-            uyari("Fiyat alanına sayı giriniz.");
+            uyari("Kategori bulunamadı.");
             return;
         }
+
+        // Urun durumunu SQL formatina cevir
+        UrunDurumu urunDurumu = switch (durumAdi) {
+
+            case "Sıfır" ->
+                UrunDurumu.SIFIR;
+
+            case "Az kullanılmış" ->
+                UrunDurumu.AZ_KULLANILMIS;
+
+            case "İyi" ->
+                UrunDurumu.IYI;
+
+            case "Yıpranmış" ->
+                UrunDurumu.YIPRANMIS;
+
+            default -> throw new IllegalArgumentException(
+                "Geçersiz ürün durumu."
+            );
+        };
+
+        // Gercek ilan kaydi
+        int ilanId = servis.ilanOlustur(
+            kullanici.getKullaniciId(),
+            kategoriId,
+            baslik,
+            aciklama,
+            fiyat,
+            urunDurumu,
+            List.of(fotograflar)
+        );
 
         JOptionPane.showMessageDialog(
             this,
-            "İlan bilgileri geçerli!\n"
-            + "Veritabanı bağlantısı henüz eklenmedi."
+            "İlanınız başarıyla yayınlandı!\n"
+            + "İlan numarası: " + ilanId
         );
+
+        dispose();
+
+    } catch (NumberFormatException e) {
+
+        uyari("Geçerli bir fiyat giriniz.");
+
+    } catch (IllegalArgumentException e) {
+
+        uyari(e.getMessage());
+
+    } catch (IOException e) {
+
+        uyari("Fotoğraflar kaydedilemedi.");
+
+        e.printStackTrace();
+
+    } catch (SQLException e) {
+
+        uyari(
+            "Veritabanı işlemi doğrulanamadı. "
+            + "Tekrar denemeden önce ilan kaydını kontrol ediniz."
+        );
+
+        e.printStackTrace();
     }
+}
 
     private void uyari(String mesaj) {
 
