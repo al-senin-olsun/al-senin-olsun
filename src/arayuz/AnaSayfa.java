@@ -12,6 +12,9 @@ import java.sql.SQLException;
 import java.util.List;
 import java.util.Locale;
 import java.util.Comparator;
+import arayuz.bilesen.FavoriButonu;
+import java.util.Set;
+import java.util.HashSet;
 
 import javax.swing.*;
 import javax.swing.event.DocumentEvent;
@@ -31,6 +34,7 @@ import servis.IlanServisi;
 public class AnaSayfa extends JFrame {
 
     private final Kullanici kullanici;
+    private final Set<Integer> favoriIlanIdleri = new HashSet<>();
 
     private final IlanServisi ilanServisi =
         new IlanServisi();
@@ -159,6 +163,8 @@ public class AnaSayfa extends JFrame {
 
                         case "İlanlarım" ->
                             ilanlarimEkraniniAc();
+
+                        case "Favorilerim" -> favorilerimEkraniniAc();    
 
                     default ->
                         JOptionPane.showMessageDialog(
@@ -582,13 +588,13 @@ public class AnaSayfa extends JFrame {
         urunPaneli.repaint();
     }
 
-    // ASAMA 41'DE YAZDIGIMIZ ILAN KARTI
-    private JPanel urunKartiOlustur(
-            IlanOzet ozet) {
+    // ILAN KARTI VE FAVORI BUTONU
+    private JPanel urunKartiOlustur(IlanOzet ozet) {
 
         Ilan ilan = ozet.getIlan();
+        int ilanId = ilan.getIlanId();
 
-        return new IlanKarti(
+        IlanKarti kart = new IlanKarti(
             ilan.getBaslik(),
             ilan.getFiyat(),
             ozet.getKategoriAdi(),
@@ -598,6 +604,21 @@ public class AnaSayfa extends JFrame {
             ozet.getKapakFotografi(),
             () -> ilanDetayiniAc(ozet)
         );
+
+        FavoriButonu favoriButonu = new FavoriButonu(
+            favoriIlanIdleri.contains(ilanId),
+            yeniDurum -> {
+                if (yeniDurum) {
+                    favoriIlanIdleri.add(ilanId);
+                } else {
+                    favoriIlanIdleri.remove(ilanId);
+                }
+                return true;
+            }
+        );
+
+        kart.favoriButonuEkle(favoriButonu);
+        return kart;
     }
 
     // ASAMA 42'DE YAZDIGIMIZ DETAY EKRANI
@@ -647,6 +668,54 @@ public class AnaSayfa extends JFrame {
             );
         }
     }
+
+    private void favorilerimEkraniniAc() {
+
+    List<FavorilerEkrani.FavoriIlan> favoriler =
+            new ArrayList<>();
+
+    for (IlanOzet ozet : ilanlar) {
+
+        var ilan = ozet.getIlan();
+
+        if (favoriIlanIdleri.contains(ilan.getIlanId())) {
+
+            favoriler.add(new FavorilerEkrani.FavoriIlan(
+                    ilan.getIlanId(),
+                    ilan.getBaslik(),
+                    ilan.getFiyat(),
+                    ozet.getKategoriAdi(),
+                    ilan.getUrunDurumu().getGorunenAd(),
+                    ozet.getSaticiBasHarfleri(),
+                    ozet.getBolumAdi(),
+                    ozet.getKapakFotografi()
+            ));
+        }
+    }
+
+    FavorilerEkrani ekran = new FavorilerEkrani(
+            this,
+            favoriler,
+
+            ilanId -> {
+
+                for (IlanOzet ozet : ilanlar) {
+
+                    if (ozet.getIlan().getIlanId() == ilanId) {
+
+                        ilanDetayiniAc(ozet);
+                        break;
+                    }
+                }
+            },
+
+            ilanId -> favoriIlanIdleri.remove(ilanId)
+    );
+
+    ekran.setVisible(true);
+
+    urunleriListele();
+}
 
     // GERCEK ILAN OLUSTURMA EKRANI
     // GERCEK ILANLARIM EKRANI
