@@ -296,7 +296,46 @@ public class IlanDAO {
             return sorgu.executeUpdate() == 1;
         }
     }
+// Ilan bilgilerini guncelle
+public boolean ilanGuncelle(
+        int ilanId,
+        int kullaniciId,
+        int kategoriId,
+        String baslik,
+        String aciklama,
+        BigDecimal fiyat,
+        UrunDurumu urunDurumu)
+        throws SQLException {
 
+    String sql = """
+        UPDATE ilanlar
+        SET kategori_id = ?,
+            baslik = ?,
+            aciklama = ?,
+            fiyat = ?,
+            urun_durumu = ?
+        WHERE ilan_id = ?
+          AND satici_id = ?
+          AND ilan_durumu = 'AKTIF'
+        """;
+
+    try (Connection baglanti =
+                VeritabaniBaglantisi.baglan();
+
+         PreparedStatement sorgu =
+                baglanti.prepareStatement(sql)) {
+
+        sorgu.setInt(1, kategoriId);
+        sorgu.setString(2, baslik);
+        sorgu.setString(3, aciklama);
+        sorgu.setBigDecimal(4, fiyat);
+        sorgu.setString(5, urunDurumu.name());
+        sorgu.setInt(6, ilanId);
+        sorgu.setInt(7, kullaniciId);
+
+        return sorgu.executeUpdate() == 1;
+    }
+}
     // SQL sonucunu Java nesnesine donusturur
     private Ilan ilanOlustur(ResultSet sonuc)
             throws SQLException {

@@ -93,77 +93,133 @@ public class IlanServisi {
         }
     }
 
-    // 2. Ilan bilgilerini kontrol et
-    private void ilanBilgileriniDogrula(
-            int saticiId,
-            int kategoriId,
-            String baslik,
-            String aciklama,
-            BigDecimal fiyat,
-            UrunDurumu urunDurumu,
-            List<File> fotograflar) {
+private void ilanBilgileriniDogrula(
+        int saticiId,
+        int kategoriId,
+        String baslik,
+        String aciklama,
+        BigDecimal fiyat,
+        UrunDurumu urunDurumu,
+        List<File> fotograflar) {
 
-        if (saticiId <= 0) {
+    ilanAlanlariniDogrula(
+        saticiId,
+        kategoriId,
+        baslik,
+        aciklama,
+        fiyat,
+        urunDurumu
+    );
 
-            throw new IllegalArgumentException(
-                "Gecersiz kullanici."
-            );
-        }
+    if (fotograflar == null
+            || fotograflar.isEmpty()
+            || fotograflar.size() > 3) {
 
-        if (kategoriId <= 0) {
+        throw new IllegalArgumentException(
+            "En az 1, en fazla 3 fotograf ekleyiniz."
+        );
+    }
+}
 
-            throw new IllegalArgumentException(
-                "Kategori seciniz."
-            );
-        }
+// Ortak ilan bilgisi kontrolu
+private void ilanAlanlariniDogrula(
+        int kullaniciId,
+        int kategoriId,
+        String baslik,
+        String aciklama,
+        BigDecimal fiyat,
+        UrunDurumu urunDurumu) {
 
-        if (baslik == null
-                || baslik.trim().isEmpty()
-                || baslik.trim().length() > 100) {
-
-            throw new IllegalArgumentException(
-                "Baslik 1-100 karakter olmalidir."
-            );
-        }
-
-        if (aciklama == null
-                || aciklama.trim().isEmpty()
-                || aciklama.trim().length() > 2000) {
-
-            throw new IllegalArgumentException(
-                "Aciklama 1-2000 karakter olmalidir."
-            );
-        }
-
-        if (fiyat == null
-                || fiyat.signum() <= 0
-                || fiyat.stripTrailingZeros().scale() > 2
-                || fiyat.compareTo(
-                    new BigDecimal("99999999.99")
-                ) > 0) {
-
-            throw new IllegalArgumentException(
-                "Gecerli bir fiyat giriniz."
-            );
-        }
-
-        if (urunDurumu == null) {
-
-            throw new IllegalArgumentException(
-                "Urun durumunu seciniz."
-            );
-        }
-
-        if (fotograflar == null
-                || fotograflar.isEmpty()
-                || fotograflar.size() > 3) {
-
-            throw new IllegalArgumentException(
-                "En az 1, en fazla 3 fotograf ekleyiniz."
-            );
-        }
+    if (kullaniciId <= 0) {
+        throw new IllegalArgumentException(
+            "Gecersiz kullanici."
+        );
     }
 
+    if (kategoriId <= 0) {
+        throw new IllegalArgumentException(
+            "Kategori seciniz."
+        );
+    }
+
+    if (baslik == null
+            || baslik.trim().isEmpty()
+            || baslik.trim().length() > 100) {
+
+        throw new IllegalArgumentException(
+            "Baslik 1-100 karakter olmalidir."
+        );
+    }
+
+    if (aciklama == null
+            || aciklama.trim().isEmpty()
+            || aciklama.trim().length() > 2000) {
+
+        throw new IllegalArgumentException(
+            "Aciklama 1-2000 karakter olmalidir."
+        );
+    }
+
+    if (fiyat == null
+            || fiyat.signum() <= 0
+            || fiyat.stripTrailingZeros().scale() > 2
+            || fiyat.compareTo(
+                new BigDecimal("99999999.99")
+            ) > 0) {
+
+        throw new IllegalArgumentException(
+            "Gecerli bir fiyat giriniz."
+        );
+    }
+
+    if (urunDurumu == null) {
+        throw new IllegalArgumentException(
+            "Urun durumunu seciniz."
+        );
+    }
+} 
+// Mevcut ilani duzenle
+public boolean ilanGuncelle(
+        int ilanId,
+        int kullaniciId,
+        int kategoriId,
+        String baslik,
+        String aciklama,
+        BigDecimal fiyat,
+        UrunDurumu urunDurumu)
+        throws SQLException {
+
+    if (ilanId <= 0) {
+        throw new IllegalArgumentException(
+            "Gecersiz ilan."
+        );
+    }
+
+    ilanAlanlariniDogrula(
+        kullaniciId,
+        kategoriId,
+        baslik,
+        aciklama,
+        fiyat,
+        urunDurumu
+    );
+
+    if (!kategoriDAO.kategoriVarMi(kategoriId)) {
+        throw new IllegalArgumentException(
+            "Gecersiz kategori."
+        );
+    }
+
+    return ilanDAO.ilanGuncelle(
+        ilanId,
+        kullaniciId,
+        kategoriId,
+        baslik.trim(),
+        aciklama.trim(),
+        fiyat,
+        urunDurumu
+    );
+}
     // 3. Kategorileri getir
     public List<Kategori> kategorileriGetir()
             throws SQLException {
