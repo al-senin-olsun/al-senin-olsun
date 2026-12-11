@@ -80,7 +80,7 @@ public class FavoriServisi {
                     favoriEkle(kullaniciId, ilanId);
 
             return eklendi ||
-                    favorideMi(kullaniciId, ilanId);
+        favoriIlanIdleriGetir(kullaniciId).contains(ilanId);
 
         } else {
 
