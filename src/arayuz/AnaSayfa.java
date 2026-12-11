@@ -1,5 +1,10 @@
 package arayuz;
 
+import java.util.ArrayList;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
+import model.UrunDurumu;
+import arayuz.IlanlarimEkrani.IlanBilgisi;
 import java.awt.*;
 import java.awt.event.ComponentAdapter;
 import java.awt.event.ComponentEvent;
@@ -151,6 +156,9 @@ public class AnaSayfa extends JFrame {
 
                     case "İlan oluştur" ->
                         ilanOlusturmaEkraniniAc();
+
+                        case "İlanlarım" ->
+                            ilanlarimEkraniniAc();
 
                     default ->
                         JOptionPane.showMessageDialog(
@@ -641,6 +649,182 @@ public class AnaSayfa extends JFrame {
     }
 
     // GERCEK ILAN OLUSTURMA EKRANI
+    // GERCEK ILANLARIM EKRANI
+private void ilanlarimEkraniniAc() {
+
+    try {
+
+        int kullaniciId =
+            kullanici.getKullaniciId();
+
+        List<Kategori> kategoriler =
+            ilanServisi.kategorileriGetir();
+
+        List<String> kategoriAdlari =
+            kategoriler.stream()
+                .map(Kategori::getKategoriAdi)
+                .toList();
+
+        List<IlanOzet> ozetler =
+            ilanServisi.kullaniciIlanOzetleriGetir(
+                kullaniciId
+            );
+
+        List<IlanBilgisi> kendiIlanlarim =
+            new ArrayList<>();
+
+        // Kullanicinin ilanlarini hazirla
+        for (IlanOzet ozet : ozetler) {
+
+            Ilan ilan = ozet.getIlan();
+
+            List<String> fotografYollari =
+                ilanServisi.fotograflariGetir(
+                    ilan.getIlanId()
+                )
+                .stream()
+                .sorted(
+                    Comparator.comparingInt(
+                        IlanFotografi::getSira
+                    )
+                )
+                .map(IlanFotografi::getDosyaYolu)
+                .toList();
+
+            kendiIlanlarim.add(
+                new IlanBilgisi(
+                    ilan.getIlanId(),
+                    ilan.getBaslik(),
+                    ilan.getFiyat(),
+                    ozet.getKategoriAdi(),
+                    ilan.getUrunDurumu().getGorunenAd(),
+                    ilan.getAciklama(),
+                    ilan.getIlanDurumu().name(),
+                    ozet.getSaticiBasHarfleri(),
+                    ozet.getBolumAdi(),
+                    fotografYollari
+                )
+            );
+        }
+
+        IlanlarimEkrani ekran =
+            new IlanlarimEkrani(
+                this,
+                kendiIlanlarim,
+                kategoriAdlari,
+
+                // Gercek ilan guncelleme
+                yeniIlan -> {
+
+                    try {
+
+                        int kategoriId =
+                            kategoriler.stream()
+                                .filter(k ->
+                                    k.getKategoriAdi()
+                                        .equals(yeniIlan.kategori())
+                                )
+                                .findFirst()
+                                .orElseThrow(() ->
+                                    new IllegalArgumentException(
+                                        "Kategori bulunamadi."
+                                    )
+                                )
+                                .getKategoriId();
+
+                        UrunDurumu durum =
+                            switch (yeniIlan.urunDurumu()) {
+
+                                case "Sıfır" ->
+                                    UrunDurumu.SIFIR;
+
+                                case "Az kullanılmış" ->
+                                    UrunDurumu.AZ_KULLANILMIS;
+
+                                case "İyi" ->
+                                    UrunDurumu.IYI;
+
+                                case "Yıpranmış" ->
+                                    UrunDurumu.YIPRANMIS;
+
+                                default ->
+                                    throw new IllegalArgumentException(
+                                        "Gecersiz urun durumu."
+                                    );
+                            };
+
+                        return ilanServisi.ilanGuncelle(
+                            yeniIlan.id(),
+                            kullaniciId,
+                            kategoriId,
+                            yeniIlan.baslik(),
+                            yeniIlan.aciklama(),
+                            yeniIlan.fiyat(),
+                            durum
+                        );
+
+                    } catch (SQLException
+                            | IllegalArgumentException e) {
+
+                        e.printStackTrace();
+
+                        return false;
+                    }
+                },
+
+                // Gercek ilan kaldirma
+                ilanId -> {
+
+                    try {
+
+                        return ilanServisi.ilaniKaldir(
+                            ilanId,
+                            kullaniciId
+                        );
+
+                    } catch (SQLException e) {
+
+                        e.printStackTrace();
+
+                        return false;
+                    }
+                }
+            );
+
+        // Ilanlarim kapaninca ana sayfayi yenile
+        ekran.addWindowListener(
+            new WindowAdapter() {
+
+                @Override
+                public void windowClosed(WindowEvent e) {
+
+                    AnaSayfa.this.setEnabled(true);
+
+                    verileriYukle();
+
+                    AnaSayfa.this.toFront();
+                }
+            }
+        );
+
+        setEnabled(false);
+
+        ekran.setVisible(true);
+
+    } catch (SQLException e) {
+
+        e.printStackTrace();
+
+        JOptionPane.showMessageDialog(
+            this,
+            "İlanlarınız yüklenemedi.",
+            "Hata",
+            JOptionPane.ERROR_MESSAGE
+        );
+    }
+}
+
+
     private void ilanOlusturmaEkraniniAc() {
 
         IlanOlusturmaEkrani ekran =
