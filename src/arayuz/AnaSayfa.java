@@ -1,40 +1,52 @@
 package arayuz;
 
 import java.awt.*;
+import java.awt.event.ComponentAdapter;
+import java.awt.event.ComponentEvent;
+import java.sql.SQLException;
+import java.util.List;
+import java.util.Locale;
+import java.util.Comparator;
+
 import javax.swing.*;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 
-import java.util.Locale;
-
 import arayuz.tema.RenkPaleti;
+import arayuz.bilesen.IlanKarti;
+
 import model.Kullanici;
+import model.Ilan;
+import model.IlanOzet;
+import model.IlanFotografi;
+import model.Kategori;
+
+import servis.IlanServisi;
 
 public class AnaSayfa extends JFrame {
 
     private final Kullanici kullanici;
 
+    private final IlanServisi ilanServisi =
+        new IlanServisi();
+
     private final JTextField aramaAlani =
         new JTextField();
 
     private final JComboBox<String> kategoriKutusu =
-        new JComboBox<>(new String[]{
-            "Tümü", "Kitap", "Elektronik",
-            "Giyim", "Yurt eşyası"
-        });
+        new JComboBox<>(new String[]{"Tümü"});
+
+    private final GridLayout kartYerlesimi =
+        new GridLayout(0, 3, 18, 18);
 
     private final JPanel urunPaneli =
-        new JPanel(new GridLayout(0, 3, 18, 18));
+        new JPanel(kartYerlesimi);
 
-    // Gecici ornek urunler
-    private final String[][] urunler = {
-        {"Bilimsel hesap makinesi", "400 TL", "Elektronik", "🧮"},
-        {"Veri Yapıları kitabı", "180 TL", "Kitap", "📚"},
-        {"Sırt çantası", "250 TL", "Giyim", "🎒"},
-        {"Masa lambası", "150 TL", "Yurt eşyası", "💡"},
-        {"Kulaklık", "300 TL", "Elektronik", "🎧"},
-        {"Java programlama kitabı", "200 TL", "Kitap", "📖"}
-    };
+    private List<IlanOzet> ilanlar = List.of();
+
+    private boolean kategorilerYukleniyor = false;
+
+    private boolean veriYuklendi = false;
 
     public AnaSayfa(Kullanici kullanici) {
 
@@ -46,21 +58,31 @@ public class AnaSayfa extends JFrame {
         setLocationRelativeTo(null);
         setDefaultCloseOperation(EXIT_ON_CLOSE);
 
-        JPanel anaPanel = new JPanel(new BorderLayout());
+        JPanel anaPanel = new JPanel(
+            new BorderLayout()
+        );
 
-        anaPanel.add(solMenuOlustur(), BorderLayout.WEST);
-        anaPanel.add(icerikOlustur(), BorderLayout.CENTER);
+        anaPanel.add(
+            solMenuOlustur(), BorderLayout.WEST
+        );
+
+        anaPanel.add(
+            icerikOlustur(), BorderLayout.CENTER
+        );
 
         setContentPane(anaPanel);
 
-        urunleriListele();
+        verileriYukle();
     }
 
+    // SOL MENU
     private JPanel solMenuOlustur() {
 
         JPanel menu = new JPanel();
 
-        menu.setPreferredSize(new Dimension(230, 0));
+        menu.setPreferredSize(
+            new Dimension(230, 0)
+        );
 
         menu.setBackground(
             RenkPaleti.KOYU_KAHVERENGI
@@ -71,7 +93,9 @@ public class AnaSayfa extends JFrame {
         );
 
         menu.setBorder(
-            BorderFactory.createEmptyBorder(25, 18, 25, 18)
+            BorderFactory.createEmptyBorder(
+                25, 18, 25, 18
+            )
         );
 
         JLabel logo = new JLabel("🤝");
@@ -90,8 +114,13 @@ public class AnaSayfa extends JFrame {
 
         marka.setForeground(RenkPaleti.KREM);
 
-        logo.setAlignmentX(Component.CENTER_ALIGNMENT);
-        marka.setAlignmentX(Component.CENTER_ALIGNMENT);
+        logo.setAlignmentX(
+            Component.CENTER_ALIGNMENT
+        );
+
+        marka.setAlignmentX(
+            Component.CENTER_ALIGNMENT
+        );
 
         menu.add(logo);
         menu.add(Box.createVerticalStrut(12));
@@ -110,20 +139,24 @@ public class AnaSayfa extends JFrame {
 
         for (String isim : menuler) {
 
-            JButton buton = menuButonuOlustur(isim);
+            JButton buton =
+                menuButonuOlustur(isim);
 
             buton.addActionListener(e -> {
 
-                if (isim.equals("Ana sayfa")) {
+                switch (isim) {
 
-                    urunleriListele();
+                    case "Ana sayfa" ->
+                        verileriYukle();
 
-                } else {
+                    case "İlan oluştur" ->
+                        ilanOlusturmaEkraniniAc();
 
-                    JOptionPane.showMessageDialog(
-                        this,
-                        isim + " ekranı geliştirme aşamasında."
-                    );
+                    default ->
+                        JOptionPane.showMessageDialog(
+                            this,
+                            isim + " ekranı geliştirme aşamasında."
+                        );
                 }
             });
 
@@ -133,7 +166,8 @@ public class AnaSayfa extends JFrame {
 
         menu.add(Box.createVerticalGlue());
 
-        JButton cikis = menuButonuOlustur("Çıkış yap");
+        JButton cikis =
+            menuButonuOlustur("Çıkış yap");
 
         cikis.addActionListener(e -> {
 
@@ -147,35 +181,54 @@ public class AnaSayfa extends JFrame {
         return menu;
     }
 
-    private JButton menuButonuOlustur(String isim) {
+    // MENU BUTONLARI
+    private JButton menuButonuOlustur(
+            String isim) {
 
         JButton buton = new JButton(isim);
 
-        buton.setBackground(RenkPaleti.KAHVERENGI);
-        buton.setForeground(RenkPaleti.BEYAZ);
+        buton.setBackground(
+            RenkPaleti.KAHVERENGI
+        );
+
+        buton.setForeground(
+            RenkPaleti.BEYAZ
+        );
 
         buton.setMaximumSize(
             new Dimension(Integer.MAX_VALUE, 42)
         );
 
-        buton.setAlignmentX(Component.CENTER_ALIGNMENT);
-        buton.setHorizontalAlignment(SwingConstants.LEFT);
+        buton.setAlignmentX(
+            Component.CENTER_ALIGNMENT
+        );
+
+        buton.setHorizontalAlignment(
+            SwingConstants.LEFT
+        );
 
         buton.setCursor(
-            Cursor.getPredefinedCursor(Cursor.HAND_CURSOR)
+            Cursor.getPredefinedCursor(
+                Cursor.HAND_CURSOR
+            )
         );
 
         return buton;
     }
 
+    // ANA SAYFA ICERIGI
     private JPanel icerikOlustur() {
 
-        JPanel panel = new JPanel(new BorderLayout(15, 15));
+        JPanel panel = new JPanel(
+            new BorderLayout(15, 15)
+        );
 
         panel.setBackground(RenkPaleti.KREM);
 
         panel.setBorder(
-            BorderFactory.createEmptyBorder(25, 30, 25, 30)
+            BorderFactory.createEmptyBorder(
+                25, 30, 25, 30
+            )
         );
 
         JPanel ustPanel = new JPanel();
@@ -195,7 +248,11 @@ public class AnaSayfa extends JFrame {
         );
 
         ustPanel.add(hosgeldin);
-        ustPanel.add(new JLabel("Bugün ne arıyorsun?"));
+
+        ustPanel.add(
+            new JLabel("Bugün ne arıyorsun?")
+        );
+
         ustPanel.add(Box.createVerticalStrut(18));
 
         JPanel aramaPaneli = new JPanel(
@@ -209,24 +266,38 @@ public class AnaSayfa extends JFrame {
             "Aradığın ürünü bul..."
         );
 
-        aramaAlani.setPreferredSize(new Dimension(300, 42));
+        aramaAlani.setPreferredSize(
+            new Dimension(300, 42)
+        );
 
-        aramaPaneli.add(aramaAlani, BorderLayout.CENTER);
-        aramaPaneli.add(kategoriKutusu, BorderLayout.EAST);
+        aramaPaneli.add(
+            aramaAlani, BorderLayout.CENTER
+        );
+
+        aramaPaneli.add(
+            kategoriKutusu, BorderLayout.EAST
+        );
 
         ustPanel.add(aramaPaneli);
+
         ustPanel.add(Box.createVerticalStrut(20));
 
-        JPanel banner = new JPanel(new GridLayout(2, 1, 0, 8));
+        // Banner
+        JPanel banner = new JPanel(
+            new GridLayout(2, 1, 0, 8)
+        );
 
         banner.setBackground(RenkPaleti.BEJ);
 
         banner.setBorder(
-            BorderFactory.createEmptyBorder(20, 20, 20, 20)
+            BorderFactory.createEmptyBorder(
+                20, 20, 20, 20
+            )
         );
 
-        JLabel bannerBaslik =
-            new JLabel("Kampüste ikinci bir şans.");
+        JLabel bannerBaslik = new JLabel(
+            "Kampüste ikinci bir şans."
+        );
 
         bannerBaslik.setFont(
             new Font("Segoe UI", Font.BOLD, 25)
@@ -239,139 +310,348 @@ public class AnaSayfa extends JFrame {
         ));
 
         ustPanel.add(banner);
+
         ustPanel.add(Box.createVerticalStrut(20));
 
-        JLabel baslik = new JLabel("Örnek ürün ilanları");
+        JLabel baslik = new JLabel("Güncel ilanlar");
 
-        baslik.setFont(new Font("Segoe UI", Font.BOLD, 20));
+        baslik.setFont(
+            new Font("Segoe UI", Font.BOLD, 20)
+        );
 
         ustPanel.add(baslik);
 
-        for (Component bilesen : ustPanel.getComponents()) {
+        for (Component bilesen :
+                ustPanel.getComponents()) {
 
             if (bilesen instanceof JComponent jc) {
-                jc.setAlignmentX(Component.LEFT_ALIGNMENT);
+
+                jc.setAlignmentX(
+                    Component.LEFT_ALIGNMENT
+                );
             }
         }
 
-        kategoriKutusu.addActionListener(
-            e -> urunleriListele()
+        // Kategori filtreleme
+        kategoriKutusu.addActionListener(e -> {
+
+            if (!kategorilerYukleniyor) {
+                urunleriListele();
+            }
+        });
+
+        // Arama yapildiginda urunleri filtrele
+        aramaAlani.getDocument()
+            .addDocumentListener(
+
+                new DocumentListener() {
+
+                    public void insertUpdate(
+                            DocumentEvent e) {
+
+                        urunleriListele();
+                    }
+
+                    public void removeUpdate(
+                            DocumentEvent e) {
+
+                        urunleriListele();
+                    }
+
+                    public void changedUpdate(
+                            DocumentEvent e) {
+
+                        urunleriListele();
+                    }
+                }
+            );
+
+        urunPaneli.setOpaque(false);
+
+        JPanel listeAlani = new JPanel(
+            new BorderLayout()
         );
 
-        aramaAlani.getDocument().addDocumentListener(
-            new DocumentListener() {
+        listeAlani.setBackground(
+            RenkPaleti.KREM
+        );
 
-                public void insertUpdate(DocumentEvent e) {
-                    urunleriListele();
-                }
+        listeAlani.add(
+            urunPaneli, BorderLayout.NORTH
+        );
 
-                public void removeUpdate(DocumentEvent e) {
-                    urunleriListele();
-                }
+        JScrollPane kaydirma =
+            new JScrollPane(listeAlani);
 
-                public void changedUpdate(DocumentEvent e) {
-                    urunleriListele();
+        kaydirma.setBorder(null);
+
+        kaydirma.getVerticalScrollBar()
+                 .setUnitIncrement(16);
+
+        // Pencere boyutuna gore kart sayisi
+        kaydirma.getViewport().addComponentListener(
+
+            new ComponentAdapter() {
+
+                @Override
+                public void componentResized(
+                        ComponentEvent e) {
+
+                    int sutunSayisi =
+                        kaydirma.getViewport().getWidth()
+                        >= 850 ? 3 : 2;
+
+                    if (kartYerlesimi.getColumns()
+                            != sutunSayisi) {
+
+                        kartYerlesimi.setColumns(
+                            sutunSayisi
+                        );
+
+                        urunleriListele();
+                    }
                 }
             }
         );
 
-        urunPaneli.setOpaque(false);
+        panel.add(
+            ustPanel, BorderLayout.NORTH
+        );
 
-        JScrollPane kaydirma = new JScrollPane(urunPaneli);
-
-        kaydirma.setBorder(null);
-        kaydirma.getVerticalScrollBar().setUnitIncrement(16);
-
-        panel.add(ustPanel, BorderLayout.NORTH);
-        panel.add(kaydirma, BorderLayout.CENTER);
+        panel.add(
+            kaydirma, BorderLayout.CENTER
+        );
 
         return panel;
     }
 
+    // GERCEK VERILERI MYSQL'DEN GETIR
+    private void verileriYukle() {
+
+        try {
+
+            List<Kategori> kategoriler =
+                ilanServisi.kategorileriGetir();
+
+            ilanlar =
+                ilanServisi.aktifIlanOzetleriGetir();
+
+            String eskiKategori =
+                (String) kategoriKutusu.getSelectedItem();
+
+            kategorilerYukleniyor = true;
+
+            try {
+
+                kategoriKutusu.removeAllItems();
+
+                kategoriKutusu.addItem("Tümü");
+
+                for (Kategori kategori : kategoriler) {
+
+                    kategoriKutusu.addItem(
+                        kategori.getKategoriAdi()
+                    );
+                }
+
+                if (eskiKategori != null) {
+
+                    kategoriKutusu.setSelectedItem(
+                        eskiKategori
+                    );
+                }
+
+            } finally {
+
+                kategorilerYukleniyor = false;
+            }
+
+            veriYuklendi = true;
+
+        } catch (SQLException e) {
+
+            veriYuklendi = false;
+
+            ilanlar = List.of();
+
+            e.printStackTrace();
+
+            JOptionPane.showMessageDialog(
+                this,
+                "İlanlar veritabanından alınamadı.",
+                "Bağlantı hatası",
+                JOptionPane.ERROR_MESSAGE
+            );
+        }
+
+        urunleriListele();
+    }
+
+    // GERCEK ILANLARI LISTELE VE FILTRELE
     private void urunleriListele() {
 
         urunPaneli.removeAll();
 
-        Locale turkce = Locale.forLanguageTag("tr-TR");
+        Locale turkce =
+            Locale.forLanguageTag("tr-TR");
 
-        String aranan =
-            aramaAlani.getText().toLowerCase(turkce).trim();
+        String aranan = aramaAlani.getText()
+            .toLowerCase(turkce)
+            .trim();
 
         String kategori =
             (String) kategoriKutusu.getSelectedItem();
 
-        for (String[] urun : urunler) {
+        for (IlanOzet ozet : ilanlar) {
+
+            Ilan ilan = ozet.getIlan();
 
             boolean isimUyuyor =
-                urun[0].toLowerCase(turkce).contains(aranan);
+                ilan.getBaslik()
+                    .toLowerCase(turkce)
+                    .contains(aranan);
+
+            boolean aciklamaUyuyor =
+                ilan.getAciklama()
+                    .toLowerCase(turkce)
+                    .contains(aranan);
 
             boolean kategoriUyuyor =
                 "Tümü".equals(kategori)
-                || urun[2].equals(kategori);
+                || ozet.getKategoriAdi().equals(kategori);
 
-            if (isimUyuyor && kategoriUyuyor) {
+            if ((isimUyuyor || aciklamaUyuyor)
+                    && kategoriUyuyor) {
 
-                urunPaneli.add(urunKartiOlustur(urun));
+                urunPaneli.add(
+                    urunKartiOlustur(ozet)
+                );
             }
         }
 
-        if (urunPaneli.getComponentCount() == 0) {
+        int kartSayisi =
+            urunPaneli.getComponentCount();
 
-            urunPaneli.add(
-                new JLabel("Aradığınız ürün bulunamadı.")
-            );
+        if (kartSayisi == 0) {
+
+            String mesaj;
+
+            if (!veriYuklendi) {
+
+                mesaj = "İlanlar yüklenemedi.";
+
+            } else if (ilanlar.isEmpty()) {
+
+                mesaj = "Henüz yayınlanmış ilan bulunmuyor.";
+
+            } else {
+
+                mesaj = "Aradığınız ürün bulunamadı.";
+            }
+
+            urunPaneli.add(new JLabel(mesaj));
+
+        } else {
+
+            // Eksik sutunlari bos birak
+            int sutun =
+                kartYerlesimi.getColumns();
+
+            int bosluk =
+                (sutun - kartSayisi % sutun) % sutun;
+
+            for (int i = 0; i < bosluk; i++) {
+
+                JPanel bosPanel = new JPanel();
+
+                bosPanel.setOpaque(false);
+
+                urunPaneli.add(bosPanel);
+            }
         }
 
         urunPaneli.revalidate();
         urunPaneli.repaint();
     }
 
-    private JPanel urunKartiOlustur(String[] urun) {
+    // ASAMA 41'DE YAZDIGIMIZ ILAN KARTI
+    private JPanel urunKartiOlustur(
+            IlanOzet ozet) {
 
-        JPanel kart = new JPanel(new BorderLayout(0, 10));
+        Ilan ilan = ozet.getIlan();
 
-        kart.setBackground(RenkPaleti.BEYAZ);
-
-        kart.setBorder(
-            BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(RenkPaleti.BEJ),
-                BorderFactory.createEmptyBorder(12, 12, 12, 12)
-            )
+        return new IlanKarti(
+            ilan.getBaslik(),
+            ilan.getFiyat(),
+            ozet.getKategoriAdi(),
+            ilan.getUrunDurumu().getGorunenAd(),
+            ozet.getSaticiBasHarfleri(),
+            ozet.getBolumAdi(),
+            ozet.getKapakFotografi(),
+            () -> ilanDetayiniAc(ozet)
         );
+    }
 
-        JLabel gorsel = new JLabel(
-            urun[3], SwingConstants.CENTER
-        );
+    // ASAMA 42'DE YAZDIGIMIZ DETAY EKRANI
+    private void ilanDetayiniAc(IlanOzet ozet) {
 
-        gorsel.setFont(
-            new Font("Segoe UI Emoji", Font.PLAIN, 55)
-        );
+        Ilan ilan = ozet.getIlan();
 
-        gorsel.setOpaque(true);
-        gorsel.setBackground(RenkPaleti.KREM);
+        try {
 
-        gorsel.setPreferredSize(new Dimension(150, 120));
+            List<String> fotografYollari =
+                ilanServisi.fotograflariGetir(
+                    ilan.getIlanId()
+                )
+                .stream()
+                .sorted(
+                    Comparator.comparingInt(
+                        IlanFotografi::getSira
+                    )
+                )
+                .map(IlanFotografi::getDosyaYolu)
+                .toList();
 
-        JPanel bilgiler = new JPanel(new GridLayout(3, 1, 0, 5));
+            IlanDetayEkrani detay =
+                new IlanDetayEkrani(
+                    this,
+                    ilan.getBaslik(),
+                    ilan.getFiyat(),
+                    ozet.getKategoriAdi(),
+                    ilan.getUrunDurumu().getGorunenAd(),
+                    ilan.getAciklama(),
+                    ozet.getSaticiBasHarfleri(),
+                    ozet.getBolumAdi(),
+                    fotografYollari
+                );
 
-        bilgiler.setOpaque(false);
+            detay.setVisible(true);
 
-        JLabel isim = new JLabel(urun[0]);
+        } catch (SQLException e) {
 
-        isim.setFont(new Font("Segoe UI", Font.BOLD, 14));
+            e.printStackTrace();
 
-        JLabel fiyat = new JLabel(urun[1]);
+            JOptionPane.showMessageDialog(
+                this,
+                "İlan detayları yüklenemedi.",
+                "Hata",
+                JOptionPane.ERROR_MESSAGE
+            );
+        }
+    }
 
-        fiyat.setFont(new Font("Segoe UI", Font.BOLD, 20));
-        fiyat.setForeground(RenkPaleti.KAHVERENGI);
+    // GERCEK ILAN OLUSTURMA EKRANI
+    private void ilanOlusturmaEkraniniAc() {
 
-        bilgiler.add(isim);
-        bilgiler.add(new JLabel(urun[2]));
-        bilgiler.add(fiyat);
+        IlanOlusturmaEkrani ekran =
+            new IlanOlusturmaEkrani(
+                this,
+                kullanici
+            );
 
-        kart.add(gorsel, BorderLayout.CENTER);
-        kart.add(bilgiler, BorderLayout.SOUTH);
+        ekran.setVisible(true);
 
-        return kart;
+        // Pencere kapandiktan sonra ilanlari yenile
+        verileriYukle();
     }
 }
