@@ -15,6 +15,10 @@ import java.util.Comparator;
 import arayuz.bilesen.FavoriButonu;
 import java.util.Set;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import arayuz.TaleplerimEkrani.TalepBilgisi;
+import arayuz.TaleplerimEkrani.Durum;
 
 import javax.swing.*;
 import javax.swing.event.DocumentEvent;
@@ -39,6 +43,17 @@ public class AnaSayfa extends JFrame {
     private final Set<Integer> favoriIlanIdleri = new HashSet<>();
     private final FavoriServisi favoriServisi = new FavoriServisi();
     private boolean favorilerYuklendi = false;
+
+    // Gecici arayuz taslagi: SQL entegrasyonunda servisle degistirilecek.
+    // Her AnaSayfa nesnesi yalnizca giris yapan kullaniciya aittir.
+    private final Map<Integer, TalepBilgisi> geciciTalepler = new LinkedHashMap<>();
+    // Test modu: gercek bulusma servisi gelince degistirilecek.
+    private final Map<Integer, BulusmalarimEkrani.BulusmaPlani> geciciBulusmalar = new LinkedHashMap<>();
+    // Sadece oturumdaki kullanicinin test onaylari; gercek satis olusturmaz.
+    private final Set<Integer> geciciTeslimatOnaylari = new HashSet<>();
+    // Yalnizca bu oturumun test bildirimleri; karsi tarafa gonderilmez.
+    private final List<BildirimlerimEkrani.BildirimBilgisi> geciciBildirimler = new ArrayList<>();
+    private int sonrakiBildirimId = 1;
 
     private final IlanServisi ilanServisi =
         new IlanServisi();
@@ -75,9 +90,12 @@ public class AnaSayfa extends JFrame {
             new BorderLayout()
         );
 
-        anaPanel.add(
-            solMenuOlustur(), BorderLayout.WEST
-        );
+        JScrollPane menuKaydirma = new JScrollPane(solMenuOlustur());
+        menuKaydirma.setPreferredSize(new Dimension(230, 0));
+        menuKaydirma.setBorder(null);
+        menuKaydirma.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+        menuKaydirma.getVerticalScrollBar().setUnitIncrement(16);
+        anaPanel.add(menuKaydirma, BorderLayout.WEST);
 
         anaPanel.add(
             icerikOlustur(), BorderLayout.CENTER
@@ -146,8 +164,12 @@ public class AnaSayfa extends JFrame {
             "İlanlarım",
             "Favorilerim",
             "Taleplerim",
+            "Rezervasyonlarım",
             "Buluşmalarım",
-            "Profilim"
+            "Teslimatlarım",
+            "Profilim",
+            "Bildirimlerim",
+            "Değerlendirmelerim"
         };
 
         for (String isim : menuler) {
@@ -168,7 +190,14 @@ public class AnaSayfa extends JFrame {
                         case "İlanlarım" ->
                             ilanlarimEkraniniAc();
 
-                        case "Favorilerim" -> favorilerimEkraniniAc();    
+                        case "Favorilerim" -> favorilerimEkraniniAc();
+                        case "Taleplerim" -> taleplerimEkraniniAc();
+                        case "Rezervasyonlarım" -> rezervasyonlarimEkraniniAc();
+                        case "Buluşmalarım" -> bulusmalarimEkraniniAc();
+                        case "Teslimatlarım" -> teslimatlarimEkraniniAc();
+                        case "Bildirimlerim" -> bildirimlerimEkraniniAc();
+                        case "Değerlendirmelerim" -> degerlendirmelerimEkraniniAc();
+                        case "Profilim" -> profilimEkraniniAc();    
 
                     default ->
                         JOptionPane.showMessageDialog(
@@ -714,6 +743,7 @@ public class AnaSayfa extends JFrame {
                     fotografYollari
                 );
 
+            satinAlmaButonunuEkle(detay, ozet);
             detay.setVisible(true);
 
         } catch (SQLException e) {
@@ -726,6 +756,189 @@ public class AnaSayfa extends JFrame {
                 "Hata",
                 JOptionPane.ERROR_MESSAGE
             );
+        }
+    }
+
+    // SATIN ALMA TALEBI - GECICI ARAYUZ BAGLANTISI
+    private void satinAlmaButonunuEkle(IlanDetayEkrani detay, IlanOzet ozet) {
+        Ilan ilan = ozet.getIlan();
+        int ilanId = ilan.getIlanId();
+        boolean kendiIlani = ilan.getSaticiId() == kullanici.getKullaniciId();
+
+        JButton talepButonu = new JButton("Satın Alma Talebi Gönder");
+        talepButonu.setBackground(RenkPaleti.KOYU_KAHVERENGI);
+        talepButonu.setForeground(RenkPaleti.BEYAZ);
+        talepButonu.setFocusPainted(false);
+        talepButonu.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        talepButonu.setPreferredSize(new Dimension(240, 40));
+
+        JLabel bilgi = new JLabel("Test modu: Talepler henüz SQL'e kaydedilmez.");
+        bilgi.setForeground(RenkPaleti.KAHVERENGI);
+
+        Runnable butonuGuncelle = () -> {
+            TalepBilgisi mevcut = geciciTalepler.get(ilanId);
+            boolean bekliyor = mevcut != null && mevcut.durum() == Durum.BEKLEMEDE;
+            boolean onaylandi = mevcut != null && mevcut.durum() == Durum.ONAYLANDI;
+            talepButonu.setEnabled(!kendiIlani && ilan.aktifMi() && !bekliyor && !onaylandi);
+            if (kendiIlani) {
+                talepButonu.setText("Kendi ilanına talep gönderemezsin");
+            } else if (!ilan.aktifMi()) {
+                talepButonu.setText("İlan artık yayında değil");
+            } else if (bekliyor) {
+                talepButonu.setText("Talep Beklemede");
+            } else if (onaylandi) {
+                talepButonu.setText("Talep Onaylandı");
+            } else {
+                talepButonu.setText("Satın Alma Talebi Gönder");
+            }
+        };
+
+        talepButonu.addActionListener(e -> {
+            if (!talepButonu.isEnabled()) return;
+            int secim = JOptionPane.showConfirmDialog(detay,
+                "Bu ilana test amaçlı satın alma talebi göndermek istiyor musun?\n"
+                + "Henüz satıcıya gerçek talep gönderilmeyecek.",
+                "Satın Alma Talebi", JOptionPane.YES_NO_OPTION);
+            if (secim != JOptionPane.YES_OPTION) return;
+
+            geciciTalepler.put(ilanId, new TalepBilgisi(
+                ilanId, ilan.getBaslik(), ilan.getFiyat(),
+                ozet.getSaticiBasHarfleri(), Durum.BEKLEMEDE, false
+            ));
+            testBildirimiEkle("Test talebi oluşturuldu", ilan.getBaslik()
+                + " için oturumda test talebi oluşturuldu. Satıcıya gönderilmedi.");
+            butonuGuncelle.run();
+            JOptionPane.showMessageDialog(detay,
+                "Test talebi oluşturuldu. Taleplerim > Giden talepler bölümünden görebilirsin.");
+        });
+        butonuGuncelle.run();
+
+        // Mevcut detay ekranini degistirmeden altina talep alanini ekle.
+        JPanel altPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 12, 8));
+        altPanel.setBackground(RenkPaleti.KREM);
+        altPanel.add(bilgi);
+        altPanel.add(talepButonu);
+        Container eskiIcerik = detay.getContentPane();
+        JPanel yeniIcerik = new JPanel(new BorderLayout());
+        detay.setContentPane(yeniIcerik);
+        yeniIcerik.add(eskiIcerik, BorderLayout.CENTER);
+        yeniIcerik.add(altPanel, BorderLayout.SOUTH);
+        detay.setSize(Math.max(detay.getWidth(), 850), detay.getHeight() + 60);
+        detay.setLocationRelativeTo(this);
+    }
+
+    private void taleplerimEkraniniAc() {
+        // Gercek gelen talepler, Hatice'nin SQL servisi ile gelecek.
+        List<TalepBilgisi> talepler = new ArrayList<>(geciciTalepler.values());
+        TaleplerimEkrani ekran = new TaleplerimEkrani(this, talepler,
+            (talepId, yeniDurum) -> {
+                TalepBilgisi mevcut = geciciTalepler.get(talepId);
+                if (mevcut == null || mevcut.gelen()
+                    || mevcut.durum() != Durum.BEKLEMEDE
+                    || yeniDurum != Durum.IPTAL_EDILDI) return false;
+                geciciTalepler.put(talepId, mevcut.durumDegistir(yeniDurum));
+                testBildirimiEkle("Test talebi iptal edildi", mevcut.baslik()
+                    + " için oturumdaki test talebi iptal edildi.");
+                return true;
+            });
+        ekran.setTitle("Al Senin Olsun | Taleplerim (Test modu)");
+        ekran.setVisible(true);
+    }
+
+    // Gecici taleplerden yalnizca kabul edilenleri goster.
+    // Gercek rezervasyonlar backend entegrasyonunda servisten gelecek.
+    private void rezervasyonlarimEkraniniAc() {
+        List<RezervasyonlarimEkrani.RezervasyonBilgisi> kayitlar =
+            geciciTalepler.values().stream()
+                .filter(t -> t.durum() == Durum.ONAYLANDI)
+                .map(t -> new RezervasyonlarimEkrani.RezervasyonBilgisi(
+                    t.id(), t.baslik(), t.fiyat(), t.karsiTaraf(), t.gelen(),
+                    RezervasyonlarimEkrani.Durum.AKTIF))
+                .toList();
+        RezervasyonlarimEkrani ekran = new RezervasyonlarimEkrani(this, kayitlar);
+        ekran.setTitle("Al Senin Olsun | Rezervasyonlarım (Test modu)");
+        ekran.setVisible(true);
+    }
+
+    // Sadece kabul edilen talepler icin gecici bulusma plani.
+    private void bulusmalarimEkraniniAc() {
+        List<BulusmalarimEkrani.BulusmaBilgisi> kayitlar =
+            geciciTalepler.values().stream()
+                .filter(t -> t.durum() == Durum.ONAYLANDI)
+                .map(t -> new BulusmalarimEkrani.BulusmaBilgisi(
+                    t.id(), t.baslik(), t.karsiTaraf(), t.gelen()))
+                .toList();
+        BulusmalarimEkrani ekran = new BulusmalarimEkrani(this, kayitlar,
+            List.of("Kütüphane önü", "Yemekhane girişi", "Merkezi kantin"),
+            geciciBulusmalar, (rezervasyonId, plan) -> {
+                TalepBilgisi talep = geciciTalepler.get(rezervasyonId);
+                if (talep == null || talep.durum() != Durum.ONAYLANDI
+                        || geciciTeslimatOnaylari.contains(rezervasyonId)) return false;
+                geciciBulusmalar.put(rezervasyonId, plan);
+                return true;
+            });
+        ekran.setTitle("Al Senin Olsun | Buluşmalarım (Test modu)");
+        ekran.setVisible(true);
+    }
+
+    // Planlanmis ve kabul edilmis taleplerin teslimat taslagi.
+    private void teslimatlarimEkraniniAc() {
+        List<TeslimatlarimEkrani.TeslimatBilgisi> kayitlar =
+            geciciTalepler.values().stream()
+                .filter(t -> t.durum() == Durum.ONAYLANDI && geciciBulusmalar.containsKey(t.id()))
+                .map(t -> {
+                    var plan = geciciBulusmalar.get(t.id());
+                    boolean kendiOnayi = geciciTeslimatOnaylari.contains(t.id());
+                    return new TeslimatlarimEkrani.TeslimatBilgisi(
+                        t.id(), t.baslik(), t.fiyat(), t.karsiTaraf(), t.gelen(),
+                        plan.nokta(), plan.zaman(), kendiOnayi && !t.gelen(), kendiOnayi && t.gelen());
+                }).toList();
+        TeslimatlarimEkrani ekran = new TeslimatlarimEkrani(this, kayitlar, id -> {
+            TalepBilgisi talep = geciciTalepler.get(id);
+            var plan = geciciBulusmalar.get(id);
+            if (talep == null || talep.durum() != Durum.ONAYLANDI || plan == null
+                    || plan.zaman().isAfter(java.time.LocalDateTime.now())) return false;
+            return geciciTeslimatOnaylari.add(id);
+        });
+        ekran.setVisible(true);
+    }
+
+    private void testBildirimiEkle(String baslik, String mesaj) {
+        geciciBildirimler.add(new BildirimlerimEkrani.BildirimBilgisi(
+            sonrakiBildirimId++, baslik, mesaj, java.time.LocalDateTime.now(), false));
+    }
+
+    private void bildirimlerimEkraniniAc() {
+        BildirimlerimEkrani ekran = new BildirimlerimEkrani(this, geciciBildirimler, id -> {
+            for (int i = 0; i < geciciBildirimler.size(); i++) {
+                var bildirim = geciciBildirimler.get(i);
+                if (bildirim.id() == id) {
+                    geciciBildirimler.set(i, bildirim.okunduYap());
+                    return true;
+                }
+            }
+            return false;
+        });
+        ekran.setTitle("Al Senin Olsun | Bildirimlerim (Test modu)");
+        ekran.setVisible(true);
+    }
+
+    private void degerlendirmelerimEkraniniAc() {
+        // Gercek tamamlanmis satislar henuz backend'den gelmiyor.
+        // Tek tarafli test onaylari tamamlanmis satis sayilmaz.
+        new DegerlendirmelerimEkrani(this, List.of(),
+            (satisId, degerlendirme) -> false).setVisible(true);
+    }
+
+    private void profilimEkraniniAc() {
+        try {
+            var profil = new servis.ProfilOkuyucu().getir(kullanici.getKullaniciId());
+            new ProfilEkrani(this, profil,
+                this::ilanlarimEkraniniAc, this::favorilerimEkraniniAc).setVisible(true);
+        } catch (SQLException e) {
+            e.printStackTrace();
+            JOptionPane.showMessageDialog(this,
+                "Profil bilgileri yüklenemedi.", "Bağlantı hatası", JOptionPane.ERROR_MESSAGE);
         }
     }
 
