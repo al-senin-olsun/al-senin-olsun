@@ -186,7 +186,8 @@ public class AnaSayfa extends JFrame {
                         case "Taleplerim" -> taleplerimEkraniniAc();
                         case "Rezervasyonlarım" -> rezervasyonlarimEkraniniAc();
                         case "Buluşmalarım" -> bulusmalarimEkraniniAc();
-                        case "Teslimatlarım" -> teslimatlarimEkraniniAc();    
+                        case "Teslimatlarım" -> teslimatlarimEkraniniAc();
+                        case "Profilim" -> profilimEkraniniAc();    
 
                     default ->
                         JOptionPane.showMessageDialog(
@@ -886,6 +887,18 @@ public class AnaSayfa extends JFrame {
             return geciciTeslimatOnaylari.add(id);
         });
         ekran.setVisible(true);
+    }
+
+    private void profilimEkraniniAc() {
+        try {
+            var profil = new servis.ProfilOkuyucu().getir(kullanici.getKullaniciId());
+            new ProfilEkrani(this, profil,
+                this::ilanlarimEkraniniAc, this::favorilerimEkraniniAc).setVisible(true);
+        } catch (SQLException e) {
+            e.printStackTrace();
+            JOptionPane.showMessageDialog(this,
+                "Profil bilgileri yüklenemedi.", "Bağlantı hatası", JOptionPane.ERROR_MESSAGE);
+        }
     }
 
     private void favorilerimEkraniniAc() {
