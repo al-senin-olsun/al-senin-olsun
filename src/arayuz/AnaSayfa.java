@@ -51,6 +51,9 @@ public class AnaSayfa extends JFrame {
     private final Map<Integer, BulusmalarimEkrani.BulusmaPlani> geciciBulusmalar = new LinkedHashMap<>();
     // Sadece oturumdaki kullanicinin test onaylari; gercek satis olusturmaz.
     private final Set<Integer> geciciTeslimatOnaylari = new HashSet<>();
+    // Yalnizca bu oturumun test bildirimleri; karsi tarafa gonderilmez.
+    private final List<BildirimlerimEkrani.BildirimBilgisi> geciciBildirimler = new ArrayList<>();
+    private int sonrakiBildirimId = 1;
 
     private final IlanServisi ilanServisi =
         new IlanServisi();
@@ -87,9 +90,12 @@ public class AnaSayfa extends JFrame {
             new BorderLayout()
         );
 
-        anaPanel.add(
-            solMenuOlustur(), BorderLayout.WEST
-        );
+        JScrollPane menuKaydirma = new JScrollPane(solMenuOlustur());
+        menuKaydirma.setPreferredSize(new Dimension(230, 0));
+        menuKaydirma.setBorder(null);
+        menuKaydirma.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+        menuKaydirma.getVerticalScrollBar().setUnitIncrement(16);
+        anaPanel.add(menuKaydirma, BorderLayout.WEST);
 
         anaPanel.add(
             icerikOlustur(), BorderLayout.CENTER
@@ -161,7 +167,9 @@ public class AnaSayfa extends JFrame {
             "Rezervasyonlarım",
             "Buluşmalarım",
             "Teslimatlarım",
-            "Profilim"
+            "Profilim",
+            "Bildirimlerim",
+            "Değerlendirmelerim"
         };
 
         for (String isim : menuler) {
@@ -187,6 +195,8 @@ public class AnaSayfa extends JFrame {
                         case "Rezervasyonlarım" -> rezervasyonlarimEkraniniAc();
                         case "Buluşmalarım" -> bulusmalarimEkraniniAc();
                         case "Teslimatlarım" -> teslimatlarimEkraniniAc();
+                        case "Bildirimlerim" -> bildirimlerimEkraniniAc();
+                        case "Değerlendirmelerim" -> degerlendirmelerimEkraniniAc();
                         case "Profilim" -> profilimEkraniniAc();    
 
                     default ->
@@ -795,6 +805,8 @@ public class AnaSayfa extends JFrame {
                 ilanId, ilan.getBaslik(), ilan.getFiyat(),
                 ozet.getSaticiBasHarfleri(), Durum.BEKLEMEDE, false
             ));
+            testBildirimiEkle("Test talebi oluşturuldu", ilan.getBaslik()
+                + " için oturumda test talebi oluşturuldu. Satıcıya gönderilmedi.");
             butonuGuncelle.run();
             JOptionPane.showMessageDialog(detay,
                 "Test talebi oluşturuldu. Taleplerim > Giden talepler bölümünden görebilirsin.");
@@ -825,6 +837,8 @@ public class AnaSayfa extends JFrame {
                     || mevcut.durum() != Durum.BEKLEMEDE
                     || yeniDurum != Durum.IPTAL_EDILDI) return false;
                 geciciTalepler.put(talepId, mevcut.durumDegistir(yeniDurum));
+                testBildirimiEkle("Test talebi iptal edildi", mevcut.baslik()
+                    + " için oturumdaki test talebi iptal edildi.");
                 return true;
             });
         ekran.setTitle("Al Senin Olsun | Taleplerim (Test modu)");
@@ -887,6 +901,33 @@ public class AnaSayfa extends JFrame {
             return geciciTeslimatOnaylari.add(id);
         });
         ekran.setVisible(true);
+    }
+
+    private void testBildirimiEkle(String baslik, String mesaj) {
+        geciciBildirimler.add(new BildirimlerimEkrani.BildirimBilgisi(
+            sonrakiBildirimId++, baslik, mesaj, java.time.LocalDateTime.now(), false));
+    }
+
+    private void bildirimlerimEkraniniAc() {
+        BildirimlerimEkrani ekran = new BildirimlerimEkrani(this, geciciBildirimler, id -> {
+            for (int i = 0; i < geciciBildirimler.size(); i++) {
+                var bildirim = geciciBildirimler.get(i);
+                if (bildirim.id() == id) {
+                    geciciBildirimler.set(i, bildirim.okunduYap());
+                    return true;
+                }
+            }
+            return false;
+        });
+        ekran.setTitle("Al Senin Olsun | Bildirimlerim (Test modu)");
+        ekran.setVisible(true);
+    }
+
+    private void degerlendirmelerimEkraniniAc() {
+        // Gercek tamamlanmis satislar henuz backend'den gelmiyor.
+        // Tek tarafli test onaylari tamamlanmis satis sayilmaz.
+        new DegerlendirmelerimEkrani(this, List.of(),
+            (satisId, degerlendirme) -> false).setVisible(true);
     }
 
     private void profilimEkraniniAc() {
