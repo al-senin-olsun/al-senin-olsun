@@ -103,7 +103,11 @@ public class BulusmaDAO {
                     : "UPDATE bulusmalar SET nokta_id=?,bulusma_zamani=? WHERE rezervasyon_id=?";
             try (PreparedStatement p=c.prepareStatement(sql)) {
                 p.setInt(1,noktaId); p.setObject(2,zaman); p.setInt(3,rezervasyonId);
-                p.executeUpdate(); return true;
+                p.executeUpdate();
+                int karsi = kullaniciId == k.saticiId() ? k.aliciId() : k.saticiId();
+                BildirimDAO.ekle(c, karsi, eski==null ? "Buluşma planlandı" : "Buluşma güncellendi",
+                        "İlan #"+k.ilanId()+" için buluşma: "+zaman.toString().replace('T',' '));
+                return true;
             }
         });
     }
@@ -130,6 +134,10 @@ public class BulusmaDAO {
                 try(PreparedStatement p=c.prepareStatement("UPDATE ilanlar SET ilan_durumu='SATILDI' WHERE ilan_id=? AND ilan_durumu='AKTIF'")) {
                     p.setInt(1,k.ilanId()); if(p.executeUpdate()!=1) return false;
                 }
+                BildirimDAO.ekle(c,k.aliciId(),"Satış tamamlandı","İlan #"+k.ilanId()+" için iki taraf da teslimatı onayladı.");
+                BildirimDAO.ekle(c,k.saticiId(),"Satış tamamlandı","İlan #"+k.ilanId()+" için iki taraf da teslimatı onayladı.");
+            } else {
+                BildirimDAO.ekle(c,saticiyim?k.aliciId():k.saticiId(),"Teslimat onayı","İlan #"+k.ilanId()+" için karşı taraf teslimatı onayladı.");
             }
             return true;
         });

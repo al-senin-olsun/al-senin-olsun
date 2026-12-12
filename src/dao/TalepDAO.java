@@ -85,7 +85,9 @@ public class TalepDAO {
                     VALUES (?, ?, ?)
                     """)) {
                 p.setInt(1, ilanId); p.setInt(2, aliciId); p.setBigDecimal(3, ilan.fiyat());
-                return p.executeUpdate() == 1;
+                if (p.executeUpdate() != 1) return false;
+                BildirimDAO.ekle(c, ilan.saticiId(), "Yeni satın alma talebi", "İlan #" + ilanId + " için satın alma talebi geldi.");
+                return true;
             }
         });
     }
@@ -121,8 +123,23 @@ public class TalepDAO {
                 p.setString(1, yeniDurum.name()); p.setInt(2, talepId);
                 if (p.executeUpdate() != 1) return false;
             }
+            int alici = talep.aliciId();
+            String mesaj = "İlan #" + talep.ilanId();
+            switch (yeniDurum) {
+                case ONAYLANDI -> BildirimDAO.ekle(c, alici, "Talebin kabul edildi", mesaj + " için rezervasyon oluşturuldu.");
+                case REDDEDILDI -> BildirimDAO.ekle(c, alici, "Talebin reddedildi", mesaj + " için talebin reddedildi.");
+                case IPTAL_EDILDI -> BildirimDAO.ekle(c, ilan.saticiId(), "Talep iptal edildi", mesaj + " için alıcı talebini iptal etti.");
+                default -> throw new IllegalStateException("Gecersiz durum.");
+            }
             // Kabul edilen ilan icin diger bekleyen talepleri kapat.
             if (yeniDurum == TalepOzet.Durum.ONAYLANDI) {
+                try (PreparedStatement p = c.prepareStatement("""
+                        INSERT INTO bildirimler(kullanici_id,baslik,mesaj)
+                        SELECT alici_id, 'Talep kapandı', ? FROM satin_alma_talepleri
+                        WHERE ilan_id=? AND durum='BEKLEMEDE'
+                        """)) {
+                    p.setString(1, mesaj + " başka bir alıcıya ayrıldı."); p.setInt(2, talep.ilanId()); p.executeUpdate();
+                }
                 try (PreparedStatement p = c.prepareStatement("""
                         UPDATE satin_alma_talepleri SET durum = 'REDDEDILDI'
                         WHERE ilan_id = ? AND durum = 'BEKLEMEDE'
@@ -183,7 +200,10 @@ public class TalepDAO {
                     UPDATE satin_alma_talepleri SET durum = 'IPTAL_EDILDI'
                     WHERE talep_id = ? AND durum = 'ONAYLANDI'
                     """)) {
-                p.setInt(1, talepId); return p.executeUpdate() == 1;
+                p.setInt(1, talepId); if (p.executeUpdate() != 1) return false;
+                int karsi = kullaniciId == ilan.saticiId() ? talep.aliciId() : ilan.saticiId();
+                BildirimDAO.ekle(c, karsi, "Rezervasyon iptal edildi", "İlan #" + ilanId + " rezervasyonu iptal edildi.");
+                return true;
             }
         });
     }
