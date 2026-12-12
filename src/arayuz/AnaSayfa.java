@@ -47,6 +47,8 @@ public class AnaSayfa extends JFrame {
     // Gecici arayuz taslagi: SQL entegrasyonunda servisle degistirilecek.
     // Her AnaSayfa nesnesi yalnizca giris yapan kullaniciya aittir.
     private final Map<Integer, TalepBilgisi> geciciTalepler = new LinkedHashMap<>();
+    // Test modu: gercek bulusma servisi gelince degistirilecek.
+    private final Map<Integer, BulusmalarimEkrani.BulusmaPlani> geciciBulusmalar = new LinkedHashMap<>();
 
     private final IlanServisi ilanServisi =
         new IlanServisi();
@@ -179,7 +181,8 @@ public class AnaSayfa extends JFrame {
 
                         case "Favorilerim" -> favorilerimEkraniniAc();
                         case "Taleplerim" -> taleplerimEkraniniAc();
-                        case "Rezervasyonlarım" -> rezervasyonlarimEkraniniAc();    
+                        case "Rezervasyonlarım" -> rezervasyonlarimEkraniniAc();
+                        case "Buluşmalarım" -> bulusmalarimEkraniniAc();    
 
                     default ->
                         JOptionPane.showMessageDialog(
@@ -835,6 +838,26 @@ public class AnaSayfa extends JFrame {
                 .toList();
         RezervasyonlarimEkrani ekran = new RezervasyonlarimEkrani(this, kayitlar);
         ekran.setTitle("Al Senin Olsun | Rezervasyonlarım (Test modu)");
+        ekran.setVisible(true);
+    }
+
+    // Sadece kabul edilen talepler icin gecici bulusma plani.
+    private void bulusmalarimEkraniniAc() {
+        List<BulusmalarimEkrani.BulusmaBilgisi> kayitlar =
+            geciciTalepler.values().stream()
+                .filter(t -> t.durum() == Durum.ONAYLANDI)
+                .map(t -> new BulusmalarimEkrani.BulusmaBilgisi(
+                    t.id(), t.baslik(), t.karsiTaraf(), t.gelen()))
+                .toList();
+        BulusmalarimEkrani ekran = new BulusmalarimEkrani(this, kayitlar,
+            List.of("Kütüphane önü", "Yemekhane girişi", "Merkezi kantin"),
+            geciciBulusmalar, (rezervasyonId, plan) -> {
+                TalepBilgisi talep = geciciTalepler.get(rezervasyonId);
+                if (talep == null || talep.durum() != Durum.ONAYLANDI) return false;
+                geciciBulusmalar.put(rezervasyonId, plan);
+                return true;
+            });
+        ekran.setTitle("Al Senin Olsun | Buluşmalarım (Test modu)");
         ekran.setVisible(true);
     }
 
