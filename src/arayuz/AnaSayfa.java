@@ -15,6 +15,8 @@ import java.util.Comparator;
 import arayuz.bilesen.FavoriButonu;
 import java.util.Set;
 import java.util.HashSet;
+import java.util.Map;
+import arayuz.TaleplerimEkrani.TalepBilgisi;
 
 import javax.swing.*;
 import javax.swing.event.DocumentEvent;
@@ -39,6 +41,11 @@ public class AnaSayfa extends JFrame {
     private final Set<Integer> favoriIlanIdleri = new HashSet<>();
     private final FavoriServisi favoriServisi = new FavoriServisi();
     private boolean favorilerYuklendi = false;
+
+    private final servis.TalepServisi talepServisi = new servis.TalepServisi();
+    private final servis.BulusmaServisi bulusmaServisi = new servis.BulusmaServisi();
+    private final servis.BildirimServisi bildirimServisi = new servis.BildirimServisi();
+    private final servis.DegerlendirmeServisi degerlendirmeServisi = new servis.DegerlendirmeServisi();
 
     private final IlanServisi ilanServisi =
         new IlanServisi();
@@ -75,9 +82,12 @@ public class AnaSayfa extends JFrame {
             new BorderLayout()
         );
 
-        anaPanel.add(
-            solMenuOlustur(), BorderLayout.WEST
-        );
+        JScrollPane menuKaydirma = new JScrollPane(solMenuOlustur());
+        menuKaydirma.setPreferredSize(new Dimension(230, 0));
+        menuKaydirma.setBorder(null);
+        menuKaydirma.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+        menuKaydirma.getVerticalScrollBar().setUnitIncrement(16);
+        anaPanel.add(menuKaydirma, BorderLayout.WEST);
 
         anaPanel.add(
             icerikOlustur(), BorderLayout.CENTER
@@ -146,8 +156,12 @@ public class AnaSayfa extends JFrame {
             "İlanlarım",
             "Favorilerim",
             "Taleplerim",
+            "Rezervasyonlarım",
             "Buluşmalarım",
-            "Profilim"
+            "Teslimatlarım",
+            "Profilim",
+            "Bildirimlerim",
+            "Değerlendirmelerim"
         };
 
         for (String isim : menuler) {
@@ -168,7 +182,14 @@ public class AnaSayfa extends JFrame {
                         case "İlanlarım" ->
                             ilanlarimEkraniniAc();
 
-                        case "Favorilerim" -> favorilerimEkraniniAc();    
+                        case "Favorilerim" -> favorilerimEkraniniAc();
+                        case "Taleplerim" -> taleplerimEkraniniAc();
+                        case "Rezervasyonlarım" -> rezervasyonlarimEkraniniAc();
+                        case "Buluşmalarım" -> bulusmalarimEkraniniAc();
+                        case "Teslimatlarım" -> teslimatlarimEkraniniAc();
+                        case "Bildirimlerim" -> bildirimlerimEkraniniAc();
+                        case "Değerlendirmelerim" -> degerlendirmelerimEkraniniAc();
+                        case "Profilim" -> profilimEkraniniAc();    
 
                     default ->
                         JOptionPane.showMessageDialog(
@@ -714,6 +735,7 @@ public class AnaSayfa extends JFrame {
                     fotografYollari
                 );
 
+            satinAlmaButonunuEkle(detay, ozet);
             detay.setVisible(true);
 
         } catch (SQLException e) {
@@ -726,6 +748,156 @@ public class AnaSayfa extends JFrame {
                 "Hata",
                 JOptionPane.ERROR_MESSAGE
             );
+        }
+    }
+
+    private int kullaniciId() { return kullanici.getKullaniciId(); }
+
+    @FunctionalInterface
+    private interface SqlIslem { boolean yap() throws SQLException; }
+
+    private boolean kaydet(SqlIslem islem) {
+        try { return islem.yap(); }
+        catch (SQLException | IllegalArgumentException e) {
+            hataGoster("İşlem kaydedilemedi. Bağlantıyı kontrol edip tekrar dene.", e);
+            return false;
+        }
+    }
+
+    private void hataGoster(String mesaj, Exception e) {
+        e.printStackTrace();
+        JOptionPane.showMessageDialog(this, mesaj, "Hata", JOptionPane.ERROR_MESSAGE);
+    }
+
+    private void satinAlmaButonunuEkle(IlanDetayEkrani detay, IlanOzet ozet) {
+        Ilan ilan = ozet.getIlan();
+        int ilanId = ilan.getIlanId();
+        JButton buton = new JButton("Satın Alma Talebi Gönder");
+        buton.setBackground(RenkPaleti.KOYU_KAHVERENGI);
+        buton.setForeground(RenkPaleti.BEYAZ);
+        JLabel bilgi = new JLabel("Ödeme kampüste elden yapılır.");
+        Runnable yenile = () -> {
+            buton.setEnabled(false);
+            if (ilan.getSaticiId() == kullaniciId()) {
+                buton.setText("Kendi ilanına talep gönderemezsin"); return;
+            }
+            if (!ilan.aktifMi()) { buton.setText("İlan yayında değil"); return; }
+            try {
+                boolean bekliyor = talepServisi.talepleriGetir(kullaniciId()).stream()
+                    .anyMatch(t -> t.ilanId() == ilanId && !t.gelen()
+                        && t.durum() == model.TalepOzet.Durum.BEKLEMEDE);
+                if (bekliyor) buton.setText("Talep beklemede");
+                else if (talepServisi.aktifRezervasyonVarMi(ilanId)) buton.setText("İlan rezerve edildi");
+                else { buton.setText("Satın Alma Talebi Gönder"); buton.setEnabled(true); }
+            } catch (SQLException e) {
+                buton.setText("Talep durumu alınamadı");
+                hataGoster("Talep durumu yüklenemedi.", e);
+            }
+        };
+        buton.addActionListener(e -> {
+            if (JOptionPane.showConfirmDialog(detay,
+                    "Bu ilana satın alma talebi göndermek istiyor musun?",
+                    "Satın Alma Talebi", JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION) return;
+            boolean ok = kaydet(() -> talepServisi.talepGonder(kullaniciId(), ilanId));
+            JOptionPane.showMessageDialog(detay, ok ? "Talebin satıcıya gönderildi. Taleplerim bölümünden takip edebilirsin."
+                : "Talep gönderilemedi. İlan veya talep durumu değişmiş olabilir.");
+            yenile.run();
+        });
+        yenile.run();
+        JPanel alt = new JPanel(new FlowLayout(FlowLayout.RIGHT, 12, 8));
+        alt.setBackground(RenkPaleti.KREM); alt.add(bilgi); alt.add(buton);
+        Container eski = detay.getContentPane();
+        JPanel yeni = new JPanel(new BorderLayout());
+        detay.setContentPane(yeni); yeni.add(eski, BorderLayout.CENTER); yeni.add(alt, BorderLayout.SOUTH);
+        detay.setSize(Math.max(detay.getWidth(), 850), detay.getHeight() + 60);
+        detay.setLocationRelativeTo(this);
+    }
+
+    private void taleplerimEkraniniAc() {
+        try {
+            var kayitlar = talepServisi.talepleriGetir(kullaniciId()).stream()
+                .map(t -> new TalepBilgisi(t.id(), t.baslik(), t.fiyat(), t.karsiTaraf(),
+                    TaleplerimEkrani.Durum.valueOf(t.durum().name()), t.gelen())).toList();
+            new TaleplerimEkrani(this, kayitlar, (id, durum) -> kaydet(() ->
+                talepServisi.talepDurumunuDegistir(kullaniciId(), id,
+                    model.TalepOzet.Durum.valueOf(durum.name())))).setVisible(true);
+            verileriYukle();
+        } catch (SQLException e) { hataGoster("Talepler yüklenemedi.", e); }
+    }
+
+    private void rezervasyonlarimEkraniniAc() {
+        try {
+            var kayitlar = talepServisi.rezervasyonlariGetir(kullaniciId()).stream()
+                .map(r -> new RezervasyonlarimEkrani.RezervasyonBilgisi(r.id(), r.baslik(), r.fiyat(),
+                    r.karsiTaraf(), r.saticiyim(), RezervasyonlarimEkrani.Durum.valueOf(r.durum().name()))).toList();
+            new RezervasyonlarimEkrani(this, kayitlar,
+                id -> kaydet(() -> talepServisi.rezervasyonIptalEt(kullaniciId(), id))).setVisible(true);
+            verileriYukle();
+        } catch (SQLException e) { hataGoster("Rezervasyonlar yüklenemedi.", e); }
+    }
+
+    private void bulusmalarimEkraniniAc() {
+        try {
+            var noktalar = bulusmaServisi.noktalariGetir();
+            var aktif = bulusmaServisi.bulusmalariGetir(kullaniciId()).stream()
+                .filter(b -> b.durum() == model.RezervasyonOzet.Durum.AKTIF).toList();
+            var kayitlar = aktif.stream().map(b -> new BulusmalarimEkrani.BulusmaBilgisi(
+                b.rezervasyonId(), b.baslik(), b.karsiTaraf(), b.saticiyim())).toList();
+            Map<Integer, BulusmalarimEkrani.BulusmaPlani> planlar = new java.util.HashMap<>();
+            Set<Integer> kilitli = new HashSet<>();
+            for (var b : aktif) {
+                if (b.planlandiMi()) planlar.put(b.rezervasyonId(),
+                    new BulusmalarimEkrani.BulusmaPlani(b.nokta(), b.zaman()));
+                if (b.aliciOnayi() || b.saticiOnayi()) kilitli.add(b.rezervasyonId());
+            }
+            new BulusmalarimEkrani(this, kayitlar, noktalar.stream().map(model.BulusmaNoktasi::ad).toList(),
+                planlar, kilitli, (id, plan) -> kaydet(() -> {
+                    var nokta = noktalar.stream().filter(n -> n.ad().equals(plan.nokta())).findFirst();
+                    return nokta.isPresent() && bulusmaServisi.planKaydet(kullaniciId(), id, nokta.get().id(), plan.zaman());
+                })).setVisible(true);
+        } catch (SQLException e) { hataGoster("Buluşmalar yüklenemedi.", e); }
+    }
+
+    private void teslimatlarimEkraniniAc() {
+        try {
+            var kayitlar = bulusmaServisi.bulusmalariGetir(kullaniciId()).stream()
+                .filter(b -> b.planlandiMi() && b.durum() != model.RezervasyonOzet.Durum.IPTAL_EDILDI)
+                .map(b -> new TeslimatlarimEkrani.TeslimatBilgisi(b.rezervasyonId(), b.baslik(), b.fiyat(),
+                    b.karsiTaraf(), b.saticiyim(), b.nokta(), b.zaman(), b.aliciOnayi(), b.saticiOnayi())).toList();
+            new TeslimatlarimEkrani(this, kayitlar,
+                id -> kaydet(() -> bulusmaServisi.teslimatiOnayla(kullaniciId(), id))).setVisible(true);
+            verileriYukle();
+        } catch (SQLException e) { hataGoster("Teslimatlar yüklenemedi.", e); }
+    }
+
+    private void bildirimlerimEkraniniAc() {
+        try {
+            var kayitlar = bildirimServisi.bildirimleriGetir(kullaniciId()).stream()
+                .map(b -> new BildirimlerimEkrani.BildirimBilgisi(b.id(), b.baslik(), b.mesaj(), b.tarih(), b.okundu())).toList();
+            new BildirimlerimEkrani(this, kayitlar,
+                id -> kaydet(() -> bildirimServisi.okunduYap(kullaniciId(), id))).setVisible(true);
+        } catch (SQLException e) { hataGoster("Bildirimler yüklenemedi.", e); }
+    }
+
+    private void degerlendirmelerimEkraniniAc() {
+        try {
+            var kayitlar = degerlendirmeServisi.satislariGetir(kullaniciId()).stream()
+                .map(d -> new DegerlendirmelerimEkrani.SatisBilgisi(d.id(), d.baslik(), d.karsiTaraf(), d.saticiyim(),
+                    d.puan() == null ? null : new DegerlendirmelerimEkrani.Degerlendirme(d.puan(), d.yorum()))).toList();
+            new DegerlendirmelerimEkrani(this, kayitlar, (id, d) -> kaydet(() ->
+                degerlendirmeServisi.degerlendirmeEkle(kullaniciId(), id, d.puan(), d.yorum()))).setVisible(true);
+        } catch (SQLException e) { hataGoster("Değerlendirmeler yüklenemedi.", e); }
+    }
+
+    private void profilimEkraniniAc() {
+        try {
+            var profil = new servis.ProfilOkuyucu().getir(kullanici.getKullaniciId());
+            new ProfilEkrani(this, profil,
+                this::ilanlarimEkraniniAc, this::favorilerimEkraniniAc).setVisible(true);
+        } catch (SQLException e) {
+            e.printStackTrace();
+            JOptionPane.showMessageDialog(this,
+                "Profil bilgileri yüklenemedi.", "Bağlantı hatası", JOptionPane.ERROR_MESSAGE);
         }
     }
 
@@ -879,6 +1051,10 @@ private void ilanlarimEkraniniAc() {
                                     );
                             };
 
+                        if (talepServisi.aktifRezervasyonVarMi(yeniIlan.id())) {
+                            JOptionPane.showMessageDialog(this, "Rezerve edilmiş ilan düzenlenemez.");
+                            return false;
+                        }
                         return ilanServisi.ilanGuncelle(
                             yeniIlan.id(),
                             kullaniciId,
@@ -903,6 +1079,10 @@ private void ilanlarimEkraniniAc() {
 
                     try {
 
+                        if (talepServisi.aktifRezervasyonVarMi(ilanId)) {
+                            JOptionPane.showMessageDialog(this, "Rezerve edilmiş ilan kaldırılamaz.");
+                            return false;
+                        }
                         return ilanServisi.ilaniKaldir(
                             ilanId,
                             kullaniciId
