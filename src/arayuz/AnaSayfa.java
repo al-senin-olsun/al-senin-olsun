@@ -15,6 +15,10 @@ import java.util.Comparator;
 import arayuz.bilesen.FavoriButonu;
 import java.util.Set;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import arayuz.TaleplerimEkrani.TalepBilgisi;
+import arayuz.TaleplerimEkrani.Durum;
 
 import javax.swing.*;
 import javax.swing.event.DocumentEvent;
@@ -39,6 +43,10 @@ public class AnaSayfa extends JFrame {
     private final Set<Integer> favoriIlanIdleri = new HashSet<>();
     private final FavoriServisi favoriServisi = new FavoriServisi();
     private boolean favorilerYuklendi = false;
+
+    // Gecici arayuz taslagi: SQL entegrasyonunda servisle degistirilecek.
+    // Her AnaSayfa nesnesi yalnizca giris yapan kullaniciya aittir.
+    private final Map<Integer, TalepBilgisi> geciciTalepler = new LinkedHashMap<>();
 
     private final IlanServisi ilanServisi =
         new IlanServisi();
@@ -168,7 +176,8 @@ public class AnaSayfa extends JFrame {
                         case "İlanlarım" ->
                             ilanlarimEkraniniAc();
 
-                        case "Favorilerim" -> favorilerimEkraniniAc();    
+                        case "Favorilerim" -> favorilerimEkraniniAc();
+                        case "Taleplerim" -> taleplerimEkraniniAc();    
 
                     default ->
                         JOptionPane.showMessageDialog(
@@ -714,6 +723,7 @@ public class AnaSayfa extends JFrame {
                     fotografYollari
                 );
 
+            satinAlmaButonunuEkle(detay, ozet);
             detay.setVisible(true);
 
         } catch (SQLException e) {
@@ -727,6 +737,88 @@ public class AnaSayfa extends JFrame {
                 JOptionPane.ERROR_MESSAGE
             );
         }
+    }
+
+    // SATIN ALMA TALEBI - GECICI ARAYUZ BAGLANTISI
+    private void satinAlmaButonunuEkle(IlanDetayEkrani detay, IlanOzet ozet) {
+        Ilan ilan = ozet.getIlan();
+        int ilanId = ilan.getIlanId();
+        boolean kendiIlani = ilan.getSaticiId() == kullanici.getKullaniciId();
+
+        JButton talepButonu = new JButton("Satın Alma Talebi Gönder");
+        talepButonu.setBackground(RenkPaleti.KOYU_KAHVERENGI);
+        talepButonu.setForeground(RenkPaleti.BEYAZ);
+        talepButonu.setFocusPainted(false);
+        talepButonu.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        talepButonu.setPreferredSize(new Dimension(240, 40));
+
+        JLabel bilgi = new JLabel("Test modu: Talepler henüz SQL'e kaydedilmez.");
+        bilgi.setForeground(RenkPaleti.KAHVERENGI);
+
+        Runnable butonuGuncelle = () -> {
+            TalepBilgisi mevcut = geciciTalepler.get(ilanId);
+            boolean bekliyor = mevcut != null && mevcut.durum() == Durum.BEKLEMEDE;
+            boolean onaylandi = mevcut != null && mevcut.durum() == Durum.ONAYLANDI;
+            talepButonu.setEnabled(!kendiIlani && ilan.aktifMi() && !bekliyor && !onaylandi);
+            if (kendiIlani) {
+                talepButonu.setText("Kendi ilanına talep gönderemezsin");
+            } else if (!ilan.aktifMi()) {
+                talepButonu.setText("İlan artık yayında değil");
+            } else if (bekliyor) {
+                talepButonu.setText("Talep Beklemede");
+            } else if (onaylandi) {
+                talepButonu.setText("Talep Onaylandı");
+            } else {
+                talepButonu.setText("Satın Alma Talebi Gönder");
+            }
+        };
+
+        talepButonu.addActionListener(e -> {
+            if (!talepButonu.isEnabled()) return;
+            int secim = JOptionPane.showConfirmDialog(detay,
+                "Bu ilana test amaçlı satın alma talebi göndermek istiyor musun?\n"
+                + "Henüz satıcıya gerçek talep gönderilmeyecek.",
+                "Satın Alma Talebi", JOptionPane.YES_NO_OPTION);
+            if (secim != JOptionPane.YES_OPTION) return;
+
+            geciciTalepler.put(ilanId, new TalepBilgisi(
+                ilanId, ilan.getBaslik(), ilan.getFiyat(),
+                ozet.getSaticiBasHarfleri(), Durum.BEKLEMEDE, false
+            ));
+            butonuGuncelle.run();
+            JOptionPane.showMessageDialog(detay,
+                "Test talebi oluşturuldu. Taleplerim > Giden talepler bölümünden görebilirsin.");
+        });
+        butonuGuncelle.run();
+
+        // Mevcut detay ekranini degistirmeden altina talep alanini ekle.
+        JPanel altPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 12, 8));
+        altPanel.setBackground(RenkPaleti.KREM);
+        altPanel.add(bilgi);
+        altPanel.add(talepButonu);
+        Container eskiIcerik = detay.getContentPane();
+        JPanel yeniIcerik = new JPanel(new BorderLayout());
+        detay.setContentPane(yeniIcerik);
+        yeniIcerik.add(eskiIcerik, BorderLayout.CENTER);
+        yeniIcerik.add(altPanel, BorderLayout.SOUTH);
+        detay.setSize(Math.max(detay.getWidth(), 850), detay.getHeight() + 60);
+        detay.setLocationRelativeTo(this);
+    }
+
+    private void taleplerimEkraniniAc() {
+        // Gercek gelen talepler, Hatice'nin SQL servisi ile gelecek.
+        List<TalepBilgisi> talepler = new ArrayList<>(geciciTalepler.values());
+        TaleplerimEkrani ekran = new TaleplerimEkrani(this, talepler,
+            (talepId, yeniDurum) -> {
+                TalepBilgisi mevcut = geciciTalepler.get(talepId);
+                if (mevcut == null || mevcut.gelen()
+                    || mevcut.durum() != Durum.BEKLEMEDE
+                    || yeniDurum != Durum.IPTAL_EDILDI) return false;
+                geciciTalepler.put(talepId, mevcut.durumDegistir(yeniDurum));
+                return true;
+            });
+        ekran.setTitle("Al Senin Olsun | Taleplerim (Test modu)");
+        ekran.setVisible(true);
     }
 
     private void favorilerimEkraniniAc() {
