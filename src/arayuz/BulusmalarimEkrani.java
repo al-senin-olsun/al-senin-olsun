@@ -33,6 +33,7 @@ public class BulusmalarimEkrani extends JDialog {
     private final List<BulusmaBilgisi> kayitlar;
     private final List<String> noktalar;
     private final Map<Integer, BulusmaPlani> planlar;
+    private final java.util.Set<Integer> kilitli;
     private final BiPredicate<Integer, BulusmaPlani> kaydetmeIslemi;
     private final JPanel liste = new JPanel();
     private final JLabel sayac = etiket("", 14, true, KAHVE);
@@ -40,7 +41,14 @@ public class BulusmalarimEkrani extends JDialog {
     public BulusmalarimEkrani(JFrame owner, List<BulusmaBilgisi> kayitlar,
             List<String> noktalar, Map<Integer, BulusmaPlani> planlar,
             BiPredicate<Integer, BulusmaPlani> kaydetmeIslemi) {
+        this(owner, kayitlar, noktalar, planlar, java.util.Set.of(), kaydetmeIslemi);
+    }
+
+    public BulusmalarimEkrani(JFrame owner, List<BulusmaBilgisi> kayitlar,
+            List<String> noktalar, Map<Integer, BulusmaPlani> planlar,
+            java.util.Set<Integer> kilitli, BiPredicate<Integer, BulusmaPlani> kaydetmeIslemi) {
         super(owner, "Al Senin Olsun | Buluşmalarım", true);
+        this.kilitli = java.util.Set.copyOf(kilitli);
         this.kayitlar = new ArrayList<>(kayitlar);
         this.noktalar = List.copyOf(noktalar);
         this.planlar = new HashMap<>(planlar);
@@ -64,7 +72,7 @@ public class BulusmalarimEkrani extends JDialog {
         ust.add(Box.createVerticalStrut(8));
         ust.add(etiket("Rezervasyonların için kampüste buluşma planla.", 15, false, KAHVE));
         ust.add(Box.createVerticalStrut(6));
-        ust.add(etiket("Örnek noktalar • Test modu • Karşı tarafa bildirim gönderilmez.", 13, false, KOYU));
+        ust.add(etiket("Buluşma planını kaydet; karşı taraf bildirim alır.", 13, false, KOYU));
         ust.add(Box.createVerticalStrut(12));
         ust.add(sayac);
         ana.add(ust, BorderLayout.NORTH);
@@ -122,7 +130,7 @@ public class BulusmalarimEkrani extends JDialog {
         if (plan == null) {
             metin.add(etiket("Buluşma henüz planlanmadı.", 15, true, KAHVE));
         } else {
-            metin.add(etiket("Plan kaydedildi (geçici)", 15, true, YESIL));
+            metin.add(etiket("Plan kaydedildi", 15, true, YESIL));
             metin.add(etiket("Nokta: " + plan.nokta(), 14, false, KOYU));
             metin.add(etiket("Tarih: " + plan.zaman().format(TARIH) + " | Saat: " + plan.zaman().format(SAAT), 14, false, KOYU));
         }
@@ -131,7 +139,8 @@ public class BulusmalarimEkrani extends JDialog {
         JPanel islemler = new JPanel(new FlowLayout(FlowLayout.RIGHT));
         islemler.setOpaque(false);
         JButton duzenle = buton(plan == null ? "Buluşma Planla" : "Planı Düzenle");
-        duzenle.setEnabled(!noktalar.isEmpty());
+        duzenle.setEnabled(!noktalar.isEmpty() && !kilitli.contains(kayit.rezervasyonId()));
+        if (kilitli.contains(kayit.rezervasyonId())) duzenle.setToolTipText("Teslimat onayı sonrası plan değiştirilemez.");
         duzenle.addActionListener(e -> planla(kayit));
         islemler.add(duzenle);
         kart.add(islemler, BorderLayout.SOUTH);

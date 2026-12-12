@@ -37,7 +37,7 @@ public class TeslimatlarimEkrani extends JDialog {
 
     public TeslimatlarimEkrani(JFrame owner, List<TeslimatBilgisi> kayitlar,
             IntPredicate onayIslemi) {
-        super(owner, "Al Senin Olsun | Teslimatlarım (Test modu)", true);
+        super(owner, "Al Senin Olsun | Teslimatlarım", true);
         this.kayitlar = new ArrayList<>(kayitlar);
         this.onayIslemi = onayIslemi;
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
@@ -59,7 +59,7 @@ public class TeslimatlarimEkrani extends JDialog {
         ust.add(Box.createVerticalStrut(8));
         ust.add(etiket("Elden ödeme ve ürün teslimatını onayla.", 15, false, KAHVE));
         ust.add(Box.createVerticalStrut(6));
-        ust.add(etiket("Test modu: Gerçek ödeme yapılmaz, onaylar SQL'e kaydedilmez.", 13, false, KOYU));
+        ust.add(etiket("Ödeme kampüste elden yapılır. Uygulama para transferi yapmaz.", 13, false, KOYU));
         ana.add(ust, BorderLayout.NORTH);
         ana.add(sekmeler, BorderLayout.CENTER);
         JPanel alt = new JPanel(new FlowLayout(FlowLayout.RIGHT));
@@ -123,7 +123,7 @@ public class TeslimatlarimEkrani extends JDialog {
         bilgi.add(Box.createVerticalStrut(8));
         bilgi.add(etiket("Alıcı onayı: " + (k.aliciOnayi() ? "Verildi" : "Bekleniyor"), 14, true, k.aliciOnayi() ? YESIL : KAHVE));
         bilgi.add(etiket("Satıcı onayı: " + (k.saticiOnayi() ? "Verildi" : "Bekleniyor"), 14, true, k.saticiOnayi() ? YESIL : KAHVE));
-        bilgi.add(etiket(k.tamamlandiMi() ? "Satış tamamlandı (test)" :
+        bilgi.add(etiket(k.tamamlandiMi() ? "Satış tamamlandı" :
                 k.kendiOnayim() ? "Karşı tarafın onayı bekleniyor." : "Teslimat onayı bekleniyor.",
                 14, true, k.tamamlandiMi() ? YESIL : KOYU));
         kart.add(bilgi, BorderLayout.CENTER);
@@ -146,7 +146,7 @@ public class TeslimatlarimEkrani extends JDialog {
         if (k.kendiOnayim() || k.zaman().isAfter(LocalDateTime.now())) return;
         String mesaj = k.saticiyim() ? "Elden ödemeyi aldığını ve ürünü teslim ettiğini onaylıyor musun?" :
                 "Elden ödeme yaptığını ve ürünü teslim aldığını onaylıyor musun?";
-        if (JOptionPane.showConfirmDialog(this, mesaj + "\nOnay test modundadır.", "Teslimat Onayı",
+        if (JOptionPane.showConfirmDialog(this, mesaj + "\nYalnızca gerçekten ödeme ve teslimat gerçekleştiyse onayla.", "Teslimat Onayı",
                 JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION) return;
         if (!onayIslemi.test(k.id())) {
             JOptionPane.showMessageDialog(this, "Onay kaydedilemedi.", "Hata", JOptionPane.ERROR_MESSAGE);

@@ -38,7 +38,7 @@ public class DegerlendirmelerimEkrani extends JDialog {
 
     public DegerlendirmelerimEkrani(JFrame owner, List<SatisBilgisi> satislar,
             BiPredicate<Integer, Degerlendirme> kaydetmeIslemi) {
-        super(owner, "Al Senin Olsun | Değerlendirmelerim (Test modu)", true);
+        super(owner, "Al Senin Olsun | Değerlendirmelerim", true);
         this.satislar = new ArrayList<>(satislar);
         this.kaydetmeIslemi = kaydetmeIslemi;
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
@@ -59,7 +59,7 @@ public class DegerlendirmelerimEkrani extends JDialog {
         ust.add(etiket("Değerlendirmelerim", 30, true, KOYU));
         ust.add(Box.createVerticalStrut(8));
         ust.add(etiket("Tamamlanan satışlarda karşı tarafı değerlendir.", 15, false, KAHVE));
-        ust.add(etiket("Test modu: Puan ve yorumlar SQL'e kaydedilmez.", 13, false, KOYU));
+        ust.add(etiket("Tamamlanmış satışlara bir kez puan ve yorum verebilirsin.", 13, false, KOYU));
         ana.add(ust, BorderLayout.NORTH);
         ana.add(sekmeler, BorderLayout.CENTER);
         JPanel alt = new JPanel(new FlowLayout(FlowLayout.RIGHT));

@@ -27,10 +27,17 @@ public class RezervasyonlarimEkrani extends JDialog {
             String karsiTaraf, boolean saticiyim, Durum durum) {}
 
     private final List<RezervasyonBilgisi> rezervasyonlar;
+    private final java.util.function.IntPredicate iptalIslemi;
 
     public RezervasyonlarimEkrani(JFrame owner, List<RezervasyonBilgisi> rezervasyonlar) {
+        this(owner, rezervasyonlar, null);
+    }
+
+    public RezervasyonlarimEkrani(JFrame owner, List<RezervasyonBilgisi> rezervasyonlar,
+            java.util.function.IntPredicate iptalIslemi) {
         super(owner, "Al Senin Olsun | Rezervasyonlarım", true);
-        this.rezervasyonlar = List.copyOf(rezervasyonlar);
+        this.iptalIslemi = iptalIslemi;
+        this.rezervasyonlar = new java.util.ArrayList<>(rezervasyonlar);
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
         setSize(900, 650);
         setMinimumSize(new Dimension(650, 450));
@@ -122,6 +129,23 @@ public class RezervasyonlarimEkrani extends JDialog {
         if (kayit.durum() == Durum.AKTIF) {
             kart.add(Box.createVerticalStrut(6));
             kart.add(etiket("Sonraki adım: Kampüste buluşma ve elden ödeme.", 13, false, KAHVERENGI));
+            if (iptalIslemi != null) {
+                JButton iptal = new JButton("Rezervasyonu İptal Et");
+                iptal.setForeground(KIRMIZI);
+                iptal.addActionListener(e -> {
+                    if (JOptionPane.showConfirmDialog(this, "Rezervasyonu iptal etmek istiyor musun?",
+                            "Rezervasyon iptali", JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION) return;
+                    if (!iptalIslemi.test(kayit.id())) {
+                        JOptionPane.showMessageDialog(this, "İptal edilemedi. Teslimat onayı verilmiş veya durum değişmiş olabilir.");
+                        return;
+                    }
+                    int i = rezervasyonlar.indexOf(kayit);
+                    if (i >= 0) rezervasyonlar.set(i, new RezervasyonBilgisi(kayit.id(), kayit.baslik(),
+                        kayit.fiyat(), kayit.karsiTaraf(), kayit.saticiyim(), Durum.IPTAL_EDILDI));
+                    arayuzuOlustur(); revalidate(); repaint();
+                });
+                kart.add(iptal);
+            }
         }
         return kart;
     }
