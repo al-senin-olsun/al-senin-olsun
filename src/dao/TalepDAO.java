@@ -163,6 +163,15 @@ public class TalepDAO {
             TalepKaydi talep = talepOku(c, talepId, true);
             if (talep == null || !"ONAYLANDI".equals(talep.durum())
                     || (kullaniciId != ilan.saticiId() && kullaniciId != talep.aliciId())) return false;
+            // Ilk teslimat onayindan sonra rezervasyon iptal edilemez.
+            try (PreparedStatement p = c.prepareStatement("""
+                    SELECT rezervasyon_id FROM bulusmalar
+                    WHERE rezervasyon_id = ? AND (alici_onay_zamani IS NOT NULL OR satici_onay_zamani IS NOT NULL)
+                    FOR UPDATE
+                    """)) {
+                p.setInt(1, rezervasyonId);
+                try (ResultSet r = p.executeQuery()) { if (r.next()) return false; }
+            }
             try (PreparedStatement p = c.prepareStatement("""
                     UPDATE rezervasyonlar SET durum = 'IPTAL_EDILDI'
                     WHERE rezervasyon_id = ? AND durum = 'AKTIF'
