@@ -154,6 +154,7 @@ public class AnaSayfa extends JFrame {
             "İlanlarım",
             "Favorilerim",
             "Taleplerim",
+            "Rezervasyonlarım",
             "Buluşmalarım",
             "Profilim"
         };
@@ -177,7 +178,8 @@ public class AnaSayfa extends JFrame {
                             ilanlarimEkraniniAc();
 
                         case "Favorilerim" -> favorilerimEkraniniAc();
-                        case "Taleplerim" -> taleplerimEkraniniAc();    
+                        case "Taleplerim" -> taleplerimEkraniniAc();
+                        case "Rezervasyonlarım" -> rezervasyonlarimEkraniniAc();    
 
                     default ->
                         JOptionPane.showMessageDialog(
@@ -818,6 +820,21 @@ public class AnaSayfa extends JFrame {
                 return true;
             });
         ekran.setTitle("Al Senin Olsun | Taleplerim (Test modu)");
+        ekran.setVisible(true);
+    }
+
+    // Gecici taleplerden yalnizca kabul edilenleri goster.
+    // Gercek rezervasyonlar backend entegrasyonunda servisten gelecek.
+    private void rezervasyonlarimEkraniniAc() {
+        List<RezervasyonlarimEkrani.RezervasyonBilgisi> kayitlar =
+            geciciTalepler.values().stream()
+                .filter(t -> t.durum() == Durum.ONAYLANDI)
+                .map(t -> new RezervasyonlarimEkrani.RezervasyonBilgisi(
+                    t.id(), t.baslik(), t.fiyat(), t.karsiTaraf(), t.gelen(),
+                    RezervasyonlarimEkrani.Durum.AKTIF))
+                .toList();
+        RezervasyonlarimEkrani ekran = new RezervasyonlarimEkrani(this, kayitlar);
+        ekran.setTitle("Al Senin Olsun | Rezervasyonlarım (Test modu)");
         ekran.setVisible(true);
     }
 
