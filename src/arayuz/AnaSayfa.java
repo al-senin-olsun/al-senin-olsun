@@ -49,6 +49,8 @@ public class AnaSayfa extends JFrame {
     private final Map<Integer, TalepBilgisi> geciciTalepler = new LinkedHashMap<>();
     // Test modu: gercek bulusma servisi gelince degistirilecek.
     private final Map<Integer, BulusmalarimEkrani.BulusmaPlani> geciciBulusmalar = new LinkedHashMap<>();
+    // Sadece oturumdaki kullanicinin test onaylari; gercek satis olusturmaz.
+    private final Set<Integer> geciciTeslimatOnaylari = new HashSet<>();
 
     private final IlanServisi ilanServisi =
         new IlanServisi();
@@ -158,6 +160,7 @@ public class AnaSayfa extends JFrame {
             "Taleplerim",
             "Rezervasyonlarım",
             "Buluşmalarım",
+            "Teslimatlarım",
             "Profilim"
         };
 
@@ -182,7 +185,8 @@ public class AnaSayfa extends JFrame {
                         case "Favorilerim" -> favorilerimEkraniniAc();
                         case "Taleplerim" -> taleplerimEkraniniAc();
                         case "Rezervasyonlarım" -> rezervasyonlarimEkraniniAc();
-                        case "Buluşmalarım" -> bulusmalarimEkraniniAc();    
+                        case "Buluşmalarım" -> bulusmalarimEkraniniAc();
+                        case "Teslimatlarım" -> teslimatlarimEkraniniAc();    
 
                     default ->
                         JOptionPane.showMessageDialog(
@@ -853,11 +857,34 @@ public class AnaSayfa extends JFrame {
             List.of("Kütüphane önü", "Yemekhane girişi", "Merkezi kantin"),
             geciciBulusmalar, (rezervasyonId, plan) -> {
                 TalepBilgisi talep = geciciTalepler.get(rezervasyonId);
-                if (talep == null || talep.durum() != Durum.ONAYLANDI) return false;
+                if (talep == null || talep.durum() != Durum.ONAYLANDI
+                        || geciciTeslimatOnaylari.contains(rezervasyonId)) return false;
                 geciciBulusmalar.put(rezervasyonId, plan);
                 return true;
             });
         ekran.setTitle("Al Senin Olsun | Buluşmalarım (Test modu)");
+        ekran.setVisible(true);
+    }
+
+    // Planlanmis ve kabul edilmis taleplerin teslimat taslagi.
+    private void teslimatlarimEkraniniAc() {
+        List<TeslimatlarimEkrani.TeslimatBilgisi> kayitlar =
+            geciciTalepler.values().stream()
+                .filter(t -> t.durum() == Durum.ONAYLANDI && geciciBulusmalar.containsKey(t.id()))
+                .map(t -> {
+                    var plan = geciciBulusmalar.get(t.id());
+                    boolean kendiOnayi = geciciTeslimatOnaylari.contains(t.id());
+                    return new TeslimatlarimEkrani.TeslimatBilgisi(
+                        t.id(), t.baslik(), t.fiyat(), t.karsiTaraf(), t.gelen(),
+                        plan.nokta(), plan.zaman(), kendiOnayi && !t.gelen(), kendiOnayi && t.gelen());
+                }).toList();
+        TeslimatlarimEkrani ekran = new TeslimatlarimEkrani(this, kayitlar, id -> {
+            TalepBilgisi talep = geciciTalepler.get(id);
+            var plan = geciciBulusmalar.get(id);
+            if (talep == null || talep.durum() != Durum.ONAYLANDI || plan == null
+                    || plan.zaman().isAfter(java.time.LocalDateTime.now())) return false;
+            return geciciTeslimatOnaylari.add(id);
+        });
         ekran.setVisible(true);
     }
 
