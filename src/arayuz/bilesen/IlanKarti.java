@@ -279,6 +279,40 @@ public class IlanKarti extends JPanel {
             Component.LEFT_ALIGNMENT
         );
 
-        return etiket;
+                return etiket;
+    }
+
+    public void favoriButonuEkle(FavoriButonu favoriButonu) {
+
+        BorderLayout duzen = (BorderLayout) getLayout();
+
+        Component eskiAltBilesen =
+                duzen.getLayoutComponent(BorderLayout.SOUTH);
+
+        JPanel altPanel = new JPanel(
+                new BorderLayout(8, 0)
+        );
+
+        altPanel.setOpaque(false);
+
+        if (eskiAltBilesen != null) {
+
+            remove(eskiAltBilesen);
+
+            altPanel.add(
+                    eskiAltBilesen,
+                    BorderLayout.CENTER
+            );
+        }
+
+        altPanel.add(
+                favoriButonu,
+                BorderLayout.EAST
+        );
+
+        add(altPanel, BorderLayout.SOUTH);
+
+        revalidate();
+        repaint();
     }
 }
