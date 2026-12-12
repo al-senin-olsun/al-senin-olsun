@@ -30,11 +30,15 @@ import model.IlanFotografi;
 import model.Kategori;
 
 import servis.IlanServisi;
+import servis.FavoriServisi;
 
 public class AnaSayfa extends JFrame {
 
     private final Kullanici kullanici;
+    // MySQL'den yuklenen favori ID'lerinin arayuzdeki kopyasi
     private final Set<Integer> favoriIlanIdleri = new HashSet<>();
+    private final FavoriServisi favoriServisi = new FavoriServisi();
+    private boolean favorilerYuklendi = false;
 
     private final IlanServisi ilanServisi =
         new IlanServisi();
@@ -498,7 +502,66 @@ public class AnaSayfa extends JFrame {
             );
         }
 
+        if (veriYuklendi) {
+            favorileriYukle();
+        } else {
+            favorilerYuklendi = false;
+            favoriIlanIdleri.clear();
+        }
+
         urunleriListele();
+    }
+
+    // Kullanicinin favorilerini MySQL'den yukle
+    private void favorileriYukle() {
+        try {
+            Set<Integer> kayitliFavoriler =
+                favoriServisi.favoriIlanIdleriGetir(
+                    kullanici.getKullaniciId()
+                );
+
+            favoriIlanIdleri.clear();
+            favoriIlanIdleri.addAll(kayitliFavoriler);
+            favorilerYuklendi = true;
+
+        } catch (SQLException e) {
+            favorilerYuklendi = false;
+            favoriIlanIdleri.clear();
+            e.printStackTrace();
+
+            JOptionPane.showMessageDialog(
+                this,
+                "Favoriler yüklenemedi. Ana sayfayı yenileyerek tekrar deneyin.",
+                "Bağlantı hatası",
+                JOptionPane.ERROR_MESSAGE
+            );
+        }
+    }
+
+    // Once MySQL'e kaydet, basarili olursa arayuzdeki durumu degistir
+    private boolean favoriDurumunuKaydet(int ilanId, boolean yeniDurum) {
+        if (!favorilerYuklendi) {
+            return false;
+        }
+
+        try {
+            boolean basarili = favoriServisi.favoriDurumunuDegistir(
+                kullanici.getKullaniciId(), ilanId, yeniDurum
+            );
+
+            if (basarili) {
+                if (yeniDurum) {
+                    favoriIlanIdleri.add(ilanId);
+                } else {
+                    favoriIlanIdleri.remove(ilanId);
+                }
+            }
+            return basarili;
+
+        } catch (SQLException | IllegalArgumentException e) {
+            e.printStackTrace();
+            return false;
+        }
     }
 
     // GERCEK ILANLARI LISTELE VE FILTRELE
@@ -607,16 +670,13 @@ public class AnaSayfa extends JFrame {
 
         FavoriButonu favoriButonu = new FavoriButonu(
             favoriIlanIdleri.contains(ilanId),
-            yeniDurum -> {
-                if (yeniDurum) {
-                    favoriIlanIdleri.add(ilanId);
-                } else {
-                    favoriIlanIdleri.remove(ilanId);
-                }
-                return true;
-            }
+            yeniDurum -> favoriDurumunuKaydet(ilanId, yeniDurum)
         );
 
+        favoriButonu.setEnabled(favorilerYuklendi);
+        if (!favorilerYuklendi) {
+            favoriButonu.setToolTipText("Favoriler yüklenemedi");
+        }
         kart.favoriButonuEkle(favoriButonu);
         return kart;
     }
@@ -671,16 +731,19 @@ public class AnaSayfa extends JFrame {
 
     private void favorilerimEkraniniAc() {
 
-    List<FavorilerEkrani.FavoriIlan> favoriler =
-            new ArrayList<>();
+        // Guncel aktif ilanlari ve kullanicinin favorilerini al
+        verileriYukle();
+        if (!veriYuklendi || !favorilerYuklendi) {
+            return;
+        }
 
-    for (IlanOzet ozet : ilanlar) {
+        List<FavorilerEkrani.FavoriIlan> favoriler = new ArrayList<>();
 
-        var ilan = ozet.getIlan();
+        for (IlanOzet ozet : ilanlar) {
+            Ilan ilan = ozet.getIlan();
 
-        if (favoriIlanIdleri.contains(ilan.getIlanId())) {
-
-            favoriler.add(new FavorilerEkrani.FavoriIlan(
+            if (favoriIlanIdleri.contains(ilan.getIlanId())) {
+                favoriler.add(new FavorilerEkrani.FavoriIlan(
                     ilan.getIlanId(),
                     ilan.getBaslik(),
                     ilan.getFiyat(),
@@ -689,33 +752,27 @@ public class AnaSayfa extends JFrame {
                     ozet.getSaticiBasHarfleri(),
                     ozet.getBolumAdi(),
                     ozet.getKapakFotografi()
-            ));
+                ));
+            }
         }
-    }
 
-    FavorilerEkrani ekran = new FavorilerEkrani(
+        FavorilerEkrani ekran = new FavorilerEkrani(
             this,
             favoriler,
-
             ilanId -> {
-
                 for (IlanOzet ozet : ilanlar) {
-
                     if (ozet.getIlan().getIlanId() == ilanId) {
-
                         ilanDetayiniAc(ozet);
                         break;
                     }
                 }
             },
+            ilanId -> favoriDurumunuKaydet(ilanId, false)
+        );
 
-            ilanId -> favoriIlanIdleri.remove(ilanId)
-    );
-
-    ekran.setVisible(true);
-
-    urunleriListele();
-}
+        ekran.setVisible(true);
+        verileriYukle();
+    }
 
     // GERCEK ILAN OLUSTURMA EKRANI
     // GERCEK ILANLARIM EKRANI
